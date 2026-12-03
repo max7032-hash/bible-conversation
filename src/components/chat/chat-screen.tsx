@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { JesusAvatar } from "@/components/avatar/jesus-avatar"
 import { useSpeech } from "@/components/avatar/use-speech"
 import type { ChatError } from "@/lib/contracts"
+import { findLocalKoreanMaleVoice } from "@/lib/voice-profile"
 import { AnswerCard } from "./answer-card"
 import { useChat } from "./use-chat"
 
@@ -46,7 +47,7 @@ export function ChatScreen({ demo }: { demo: boolean }) {
     const media = matchMedia("(prefers-reduced-motion: reduce)")
     const refresh = () => setOsReduced(media.matches)
     const detectSpeech = () => setHasLocalSpeech("speechSynthesis" in window &&
-      window.speechSynthesis.getVoices().some((item) => item.localService && /^ko(?:-|$)/i.test(item.lang)))
+      Boolean(findLocalKoreanMaleVoice(window.speechSynthesis.getVoices())))
     refresh()
     detectSpeech()
     media.addEventListener("change", refresh)

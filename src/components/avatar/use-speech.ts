@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Answer } from "@/lib/contracts"
+import { findLocalKoreanMaleVoice, gentleKoreanVoice } from "@/lib/voice-profile"
 
 export type MouthPose = "closed" | "half" | "open"
 export type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "blocked" | "ended" | "error"
@@ -155,15 +156,17 @@ export function useSpeech(reduced: boolean) {
     }
     const synth = window.speechSynthesis
     const voices = synth.getVoices()
-    const korean = voices.find((voice) => /^ko(?:-|$)/i.test(voice.lang) && voice.localService)
+    const korean = findLocalKoreanMaleVoice(voices)
     if (!korean) {
-      update("error", "기기에서 사용할 수 있는 한국어 음성이 없어요. 한국어 음성을 설치하거나 Azure 음성을 연결해 주세요.")
+      update("error", "기기에서 사용할 수 있는 한국어 남성 음성이 없어요. 한국어 남성 음성을 설치하거나 Azure 음성을 연결해 주세요.")
       return
     }
     const utterance = new SpeechSynthesisUtterance(answer.paragraphs.map((item) => item.text).join(" "))
     utterance.lang = "ko-KR"
     utterance.voice = korean
-    utterance.rate = 0.94
+    utterance.rate = gentleKoreanVoice.rate
+    utterance.pitch = gentleKoreanVoice.pitch
+    utterance.volume = gentleKoreanVoice.volume
     const target = current.current
     utterance.onstart = () => {
       if (current.current === target) update("playing")
