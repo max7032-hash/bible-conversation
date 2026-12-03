@@ -1,0 +1,52 @@
+.viewport {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 4 / 4.83;
+  overflow: hidden;
+  background: #20150f;
+}
+.frame { position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 5; transform-origin: 50% 72%; }
+.portrait { display: block; width: 100%; height: 100%; object-fit: fill; }
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, #17100bea 0%, #22161032 19%, transparent 38%); }
+.status {
+  position: absolute; left: 23px; bottom: 22px; color: #fbf0dd; font-size: .8rem;
+  display: inline-flex; align-items: center; gap: 9px; padding: 8px 11px;
+  border-radius: 7px; background: #251810cc; border: 1px solid #e7c89638;
+}
+.status i { flex: 0 0 6px; aspect-ratio: 1; border-radius: 50%; background: #ddad71; }
+.mouth { position: absolute; inset: 0; opacity: 0; }
+.mouth::before {
+  content: ""; position: absolute; inset: 0; transform: translate(-1.4%, -1.2%);
+  background: url('/avatar/mouth.webp') center / 100% 100% no-repeat;
+}
+.mouth[data-mouth="half"], .mouth[data-mouth="open"] {
+  opacity: 1;
+  clip-path: ellipse(6.1% 2.15% at 50.2% 45.1%);
+}
+.mouth[data-mouth="half"] { opacity: .76; clip-path: ellipse(5.7% 1.5% at 50.2% 44.9%); }
+.lidLeft, .lidRight {
+  position: absolute; top: 30.83%; width: 5.8%; height: 1.9%;
+  border-radius: 60% 65% 57% 58%; opacity: 0; transform-origin: top;
+  background: linear-gradient(#855436, #a6704e 85%, #3c2419 92%);
+}
+.lidLeft { left: 41.05%; rotate: -4deg; }
+.lidRight { left: 56.05%; rotate: 5deg; }
+.viewport[data-reduce="false"] .frame { animation: breathe 7s ease-in-out infinite; }
+.viewport[data-reduce="false"][data-pose="listening"] .frame { animation: listening 3s ease-in-out infinite; }
+.viewport[data-reduce="false"] .lidLeft, .viewport[data-reduce="false"] .lidRight { animation: blink 7.7s ease-in-out infinite; }
+.viewport[data-reduce="true"] .mouth { opacity: 0; }
+
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012) translateY(-.25%); } }
+@keyframes listening { 0%, 100% { transform: scale(1.008); } 50% { transform: scale(1.021) rotate(-.32deg); } }
+@keyframes blink { 0%, 45%, 49%, 88%, 93%, 100% { opacity: 0; transform: scaleY(0); } 47%, 90% { opacity: 1; transform: scaleY(1); } }
+
+@media (max-width: 767px) {
+  .viewport { aspect-ratio: auto; height: clamp(173px, 50vw, 268px); }
+  .frame { top: clamp(-175px, -22vw, -62px); }
+  .status { left: 15px; bottom: 13px; font-size: .72rem; padding: 6px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame, .lidLeft, .lidRight { animation: none !important; }
+  .mouth { opacity: 0 !important; }
+}
