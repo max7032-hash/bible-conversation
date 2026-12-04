@@ -4,49 +4,89 @@
   width: 100%;
   aspect-ratio: 4 / 4.83;
   overflow: hidden;
-  background: #20150f;
+  background: radial-gradient(ellipse at 50% 23%, #f1c887, #bb7d43 92%);
 }
-.frame { position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 5; transform-origin: 50% 72%; }
+.frame { position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 5; }
+.breath, .gesture { position: absolute; inset: 0; }
+.breath { transform-origin: 50% 63%; }
+.gesture { transform-origin: 50% 55%; }
 .portrait { display: block; width: 100%; height: 100%; object-fit: fill; }
-.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, #17100bea 0%, #22161032 19%, transparent 38%); }
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, #392417bd 0%, #73401a18 19%, transparent 34%); }
 .status {
   position: absolute; left: 23px; bottom: 22px; color: #fbf0dd; font-size: .8rem;
   display: inline-flex; align-items: center; gap: 9px; padding: 8px 11px;
   border-radius: 7px; background: #251810cc; border: 1px solid #e7c89638;
 }
 .status i { flex: 0 0 6px; aspect-ratio: 1; border-radius: 50%; background: #ddad71; }
-.mouth { position: absolute; inset: 0; opacity: 0; }
-.mouth::before {
-  content: ""; position: absolute; inset: 0; transform: translate(-1.4%, -1.2%);
+.mouth, .eyes {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
   background: url('/avatar/mouth.webp') center / 100% 100% no-repeat;
 }
-.mouth[data-mouth="half"], .mouth[data-mouth="open"] {
-  opacity: 1;
-  clip-path: ellipse(6.1% 2.15% at 50.2% 45.1%);
+.mouth {
+  mask-image: radial-gradient(ellipse 11.1% 3.35% at 50.15% 47%, #000 78%, transparent);
 }
-.mouth[data-mouth="half"] { opacity: .76; clip-path: ellipse(5.7% 1.5% at 50.2% 44.9%); }
-.lidLeft, .lidRight {
-  position: absolute; top: 30.83%; width: 5.8%; height: 1.9%;
-  border-radius: 60% 65% 57% 58%; opacity: 0; transform-origin: top;
-  background: linear-gradient(#855436, #a6704e 85%, #3c2419 92%);
+.mouth[data-mouth="open"] { opacity: 1; }
+.mouth[data-mouth="half"] { opacity: .78; }
+.eyes {
+  mask-image:
+    radial-gradient(ellipse 6.9% 3.25% at 41.4% 32.15%, #000 86%, transparent),
+    radial-gradient(ellipse 6.9% 3.25% at 59.55% 32.15%, #000 86%, transparent);
 }
-.lidLeft { left: 41.05%; rotate: -4deg; }
-.lidRight { left: 56.05%; rotate: 5deg; }
-.viewport[data-reduce="false"] .frame { animation: breathe 7s ease-in-out infinite; }
-.viewport[data-reduce="false"][data-pose="listening"] .frame { animation: listening 3s ease-in-out infinite; }
-.viewport[data-reduce="false"] .lidLeft, .viewport[data-reduce="false"] .lidRight { animation: blink 7.7s ease-in-out infinite; }
-.viewport[data-reduce="true"] .mouth { opacity: 0; }
 
-@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012) translateY(-.25%); } }
-@keyframes listening { 0%, 100% { transform: scale(1.008); } 50% { transform: scale(1.021) rotate(-.32deg); } }
-@keyframes blink { 0%, 45%, 49%, 88%, 93%, 100% { opacity: 0; transform: scaleY(0); } 47%, 90% { opacity: 1; transform: scaleY(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .viewport[data-reduce="false"] .breath { animation: breathe 6.4s ease-in-out infinite; }
+  .viewport[data-reduce="false"] .gesture { transition: transform 480ms ease-out; }
+  .viewport[data-reduce="false"][data-pose="listening"] .gesture {
+    transform: perspective(720px) translate3d(-.2%, -.7%, 0) rotateX(3deg) rotateZ(-1deg);
+  }
+  .viewport[data-reduce="false"][data-pose="replying"] .gesture { animation: acknowledge 1.35s ease-in-out; }
+  .viewport[data-reduce="false"][data-pose="speaking"] .gesture { animation: speaking 5.4s ease-in-out infinite; }
+  .viewport[data-reduce="false"] .eyes { animation: blink 8.2s linear infinite; }
+  .viewport[data-reduce="false"][data-pose="speaking"] .mouth { transition: opacity 65ms ease-out; }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: translateY(0) scale(1.035); }
+  47% { transform: translateY(-.85%) scale(1.055); }
+  70% { transform: translateY(-.42%) scale(1.045); }
+}
+
+@keyframes acknowledge {
+  0%, 100% { transform: perspective(720px) translate3d(0, 0, 0) rotateX(0) rotateZ(0); }
+  32% { transform: perspective(720px) translate3d(.25%, 1.1%, 0) rotateX(-4deg) rotateZ(.65deg); }
+  69% { transform: perspective(720px) translate3d(0, -.3%, 0) rotateX(1.4deg) rotateZ(-.35deg); }
+}
+
+@keyframes speaking {
+  0%, 100% { transform: perspective(720px) translate3d(0, 0, 0) rotateX(0) rotateZ(0); }
+  27% { transform: perspective(720px) translate3d(.4%, .65%, 0) rotateX(-3deg) rotateZ(1.35deg); }
+  56% { transform: perspective(720px) translate3d(-.45%, -.15%, 0) rotateX(1.5deg) rotateZ(-1deg); }
+  78% { transform: perspective(720px) translate3d(.08%, .5%, 0) rotateX(-1.8deg) rotateZ(.35deg); }
+}
+
+@keyframes blink {
+  0%, 27%, 30.3%, 76%, 79.2%, 100% { opacity: 0; }
+  28.2%, 77.2% { opacity: 1; }
+}
 
 @media (max-width: 767px) {
   .viewport { aspect-ratio: auto; height: clamp(173px, 50vw, 268px); }
-  .frame { top: clamp(-175px, -22vw, -62px); }
+  .frame {
+    inset: clamp(-40px, calc(25px - 14vw), -16px) auto auto 50%;
+    width: min(100%, 460px);
+    translate: -50% 0;
+  }
   .status { left: 15px; bottom: 13px; font-size: .72rem; padding: 6px 8px; }
 }
+
+@media (500px <= width < 768px) {
+  .frame { mask-image: linear-gradient(90deg, transparent, #000 13% 87%, transparent); }
+}
+
+@media (max-width: 359px) {
+  .status { top: 11px; bottom: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .frame, .lidLeft, .lidRight { animation: none !important; }
-  .mouth { opacity: 0 !important; }
+  .viewport .mouth { visibility: hidden; }
 }

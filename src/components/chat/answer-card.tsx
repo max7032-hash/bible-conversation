@@ -9,10 +9,12 @@ const originLabel = {
 }
 
 function Citation({ source }: { source: EvidenceSource }) {
-  if (source.kind === "research") return <span className="cite" title={source.title}>연구 {source.section}장</span>
+  if (source.kind === "research" && !source.url) return <span className="cite" title={source.title}>연구 {source.section}장</span>
   const label = source.kind === "bible" ? source.passage : source.title
+  const detail = source.kind === "bible" ? source.edition
+    : source.kind === "web" ? source.title + " · " + source.retrievedOn + " 조회" : source.title
   return (
-    <a className="cite" href={source.url} target="_blank" rel="noopener noreferrer" title={source.kind === "bible" ? source.edition : source.title}>
+    <a className="cite" href={source.url} target="_blank" rel="noopener noreferrer" title={detail}>
       {label}<span aria-hidden="true"> ↗</span>
     </a>
   )
@@ -34,7 +36,7 @@ export function AnswerCard({ answer, state, canTryLocal, listen }: {
 
   return (
     <section className="answer">
-      <div className="answer-byline"><span aria-hidden="true" className="answer-mark">✦</span> 말씀을 바탕으로</div>
+      <div className="answer-byline"><span aria-hidden="true" className="answer-mark">✦</span> {answer.paragraphs.some((item) => item.kind === "dialogue") ? "말씀을 바탕으로" : "연구와 출처 안내"}</div>
       <div className="answer-body">
         {answer.paragraphs.map((paragraph, index) => (
           <div className="answer-paragraph" key={index}>
@@ -57,6 +59,7 @@ export function AnswerCard({ answer, state, canTryLocal, listen }: {
             </button>
           )}
         </div>
+        {answer.outcome !== "declined" && !available && <p className="voice-note">사용 가능한 한국어 남성 음성이 연결되어 있지 않아요.</p>}
         {active && state.detail && <p className="voice-note" role="status">{state.detail}</p>}
       </div>
     </section>

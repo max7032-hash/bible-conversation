@@ -5,9 +5,7 @@ import remarkGfm from "remark-gfm"
 import { z } from "zod"
 import { bibleReferences } from "./bible.ts"
 
-export const INDEX_VERSION = 2
-export const EMBEDDING_MODEL = "text-embedding-3-small"
-export const EMBEDDING_DIMENSIONS = 512
+export const INDEX_VERSION = 3
 
 const researchChunkSchema = z.object({
   id: z.string(), section: z.string(), title: z.string(), text: z.string(),
@@ -17,11 +15,10 @@ const researchChunkSchema = z.object({
     endChapter: z.number(), endVerse: z.number().nullable(), label: z.string(),
     url: z.url({ protocol: /^https$/ }),
   })),
-  vector: z.array(z.number()).length(EMBEDDING_DIMENSIONS).optional(),
 })
 export const ResearchIndexSchema = z.object({
   version: z.literal(INDEX_VERSION), hash: z.string(),
-  embeddingModel: z.literal(EMBEDDING_MODEL).nullable(), chunks: z.array(researchChunkSchema).min(1),
+  chunks: z.array(researchChunkSchema).min(1),
 })
 export type ResearchChunk = z.infer<typeof researchChunkSchema>
 export type ResearchIndex = z.infer<typeof ResearchIndexSchema>
@@ -54,13 +51,17 @@ export function parseResearch(markdown: string): ResearchChunk[] {
     if (!text || !section || !/^(3|4|5|6|7|8|9|10|12|14|15)(\.|$)/.test(section) || section === "10.4") return
     const ordinal = (ordinals.get(section) ?? 0) + 1
     ordinals.set(section, ordinal)
+    const book = /^3\.[5-8]$/.test(section) ? rowTitle?.match(/^\d{2} (.+)$/)?.[1] : undefined
+    const references = book
+      ? text.replace(/\((\d{1,3}(?::\d{1,3}(?:[–-]\d{1,3})?|(?:[–-]\d{1,3})?장))\)/gu, " (" + book + " $1)")
+      : text
     chunks.push({
       id: "research:" + section + ":" + tableNumber + ":" + ordinal,
       section,
       title: rowTitle ? title + " · " + rowTitle : title,
       text,
       links: linksIn(node),
-      refs: bibleReferences(text),
+      refs: bibleReferences(references),
     })
   }
 

@@ -6,6 +6,7 @@ const config: NextConfig = {
   agentRules: false,
   outputFileTracingIncludes: {
     "/api/chat": ["./research.md", "./.generated/research-index.json"],
+    "/api/speech": ["./scripts/synthesize-speech.py"],
   },
 }
 

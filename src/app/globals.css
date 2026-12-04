@@ -45,7 +45,6 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   border: 1px solid var(--line); border-radius: 8px; color: #6b422d; font-size: .76rem;
   background: var(--paper); padding: 7px 10px; white-space: nowrap;
 }
-.demo-note { font-size: .73rem; color: #70513a; background: #faf4eb; padding: 7px 24px; margin: 0; border-bottom: 1px solid #efe5d8; }
 .chat-feed { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-color: #d5c3b0 transparent; scroll-padding: 24px; }
 .welcome { padding: clamp(18px, 4vh, 46px) 25px 25px; text-align: center; }
 .welcome-mark { font-size: 1.2rem; color: #9a5d3d; line-height: 1; }
@@ -111,7 +110,6 @@ a.cite:hover { text-decoration: underline; }
   .avatar-controls { min-height: 58px; padding: 10px 12px; }
   .chat-card { min-height: 440px; height: max(440px, calc(100svh - 143px - clamp(173px, 50vw, 268px))); }
   .chat-header { min-height: 62px; padding-inline: 15px; }
-  .demo-note { padding-inline: 15px; }
   .welcome { padding: 16px 13px 13px; }
   .welcome h2 { font-size: clamp(1.43rem, 6vw, 2.05rem); margin-top: 7px; }
   .welcome p { font-size: .76rem; }

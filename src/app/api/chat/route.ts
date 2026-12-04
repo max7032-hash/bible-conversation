@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
 
   const cancelled = new AbortController()
-  const timeout = AbortSignal.timeout(45_000)
+  const timeout = AbortSignal.timeout(55_000)
   const signal = AbortSignal.any([request.signal, cancelled.signal, timeout])
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({

@@ -26,10 +26,10 @@ function storePreference(key: string, value: boolean) {
   try { localStorage.setItem(key, value ? "on" : "off") } catch { /* Storage is optional. */ }
 }
 
-export function ChatScreen({ demo }: { demo: boolean }) {
+export function ChatScreen() {
   const chat = useChat()
   const [draft, setDraft] = useState("")
-  const [autoplay, setAutoplay] = useState(false)
+  const [autoplay, setAutoplay] = useState(true)
   const [motion, setMotion] = useState(true)
   const [osReduced, setOsReduced] = useState(false)
   const [hasLocalSpeech, setHasLocalSpeech] = useState(false)
@@ -53,7 +53,7 @@ export function ChatScreen({ demo }: { demo: boolean }) {
     media.addEventListener("change", refresh)
     window.speechSynthesis?.addEventListener("voiceschanged", detectSpeech)
     try {
-      setAutoplay(localStorage.getItem("jesus-voice-autoplay") === "on")
+      setAutoplay(localStorage.getItem("jesus-voice-autoplay") !== "off")
       setMotion(localStorage.getItem("jesus-avatar-motion") !== "off")
     } catch { /* The UI still works without persistent settings. */ }
     return () => {
@@ -70,7 +70,7 @@ export function ChatScreen({ demo }: { demo: boolean }) {
 
   const play = voice.play
   useEffect(() => {
-    if (!latest || !autoplay || autoPlayed.current === latest.messageId) return
+    if (!latest || !autoplay || (!latest.speech && !canTryLocal) || autoPlayed.current === latest.messageId) return
     autoPlayed.current = latest.messageId
     void play(latest, canTryLocal)
   }, [latest, autoplay, canTryLocal, play])
@@ -79,6 +79,7 @@ export function ChatScreen({ demo }: { demo: boolean }) {
     const value = question.trim()
     if (!value || value.length > 1000) return
     voice.stop()
+    if (autoplay) voice.activate()
     stickToBottom.current = true
     setShowLatest(false)
     setDraft("")
@@ -98,8 +99,10 @@ export function ChatScreen({ demo }: { demo: boolean }) {
 
   function toggleVoice() {
     const next = !autoplay
-    if (next) voice.activate()
-    else voice.stop()
+    if (next) {
+      autoPlayed.current = null
+      voice.activate()
+    } else voice.stop()
     setAutoplay(next)
     storePreference("jesus-voice-autoplay", next)
   }
@@ -138,7 +141,8 @@ export function ChatScreen({ demo }: { demo: boolean }) {
       </header>
       <main className="shell workspace">
         <aside className="avatar-card" aria-label="예수님 아바타와 재생 설정">
-          <JesusAvatar phase={chat.phase} voice={voice.state.status} mouth={voice.mouth} reduced={osReduced || !motion} />
+          <JesusAvatar phase={chat.phase} voice={voice.state.status} mouth={voice.mouth}
+            hasReply={Boolean(latest)} reduced={osReduced || !motion} />
           <div className="avatar-controls">
             <div className="avatar-label">
               <span>예수님 아바타</span>
@@ -165,7 +169,6 @@ export function ChatScreen({ demo }: { demo: boolean }) {
             {chat.turns.length > 0 &&
               <button className="new-chat" type="button" onClick={reset}><span aria-hidden="true">＋</span> 새 대화</button>}
           </div>
-          {demo && <p className="demo-note">미리보기 · 연구 자료의 예시를 체험할 수 있어요.</p>}
           <div className="chat-feed" ref={feed} onScroll={() => {
             if (!feed.current) return
             const node = feed.current

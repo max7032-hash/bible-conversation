@@ -24,6 +24,7 @@ export const EvidenceSourceSchema = z.discriminatedUnion("kind", [
     kind: z.literal("research"),
     title: z.string(),
     section: z.string(),
+    url: httpsUrl.optional(),
   }),
   z.strictObject({
     id: z.string(),

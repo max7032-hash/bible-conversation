@@ -63,7 +63,7 @@ export function bibleReferences(text: string): BibleRef[] {
     const label = book.name + " " + range + (verse === null ? (book.id === "PSA" ? "편" : "장") : "")
     const id = "bible:" + book.id + ":" + range
     found.set(id, { id, book: book.id, chapter, verse, endChapter, endVerse, label,
-      url: "https://bible.bskorea.or.kr/bible/NKRV/" + book.id + "." + chapter })
+      url: "https://bible.bskorea.or.kr/bible/NKRV/" + book.id + "." + chapter + (verse === null ? "" : "." + verse) })
   }
   return [...found.values()]
 }
