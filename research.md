@@ -848,3 +848,5 @@ Supertonic 3는 한국어와 남성 프리셋을 지원하며 공개 아카이�
 
 게시 대상 코드로 `pnpm run typecheck`와 `pnpm run build`를 실행해 모두 통과했다. 커밋에는 기존 기록에서 확인한 GitHub 비공개 이메일 주소를 사용했다.
 
+앱 변경을 커밋 `9ce4e3a`로 푸시하고 원격 `main`의 커밋 식별자가 로컬과 일치하는지 확인했다. GitHub 저장소의 가시성을 공개로 변경했다. 인증 헤더 없이 GitHub API로 저장소 정보와 `main`을 조회해 공개 상태와 게시된 앱 커밋을 확인했다. [공개 저장소](https://github.com/max7032-hash/bible-conversation)
+
