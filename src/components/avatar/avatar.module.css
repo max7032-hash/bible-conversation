@@ -27,23 +27,22 @@
 }
 .mouth[data-mouth="open"] { opacity: 1; }
 .mouth[data-mouth="half"] { opacity: .78; }
+.mouth[data-mouth="timed"] { animation: mouthCadence .48s ease-in-out infinite; }
 .eyes {
   mask-image:
     radial-gradient(ellipse 6.9% 3.25% at 41.4% 32.15%, #000 86%, transparent),
     radial-gradient(ellipse 6.9% 3.25% at 59.55% 32.15%, #000 86%, transparent);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .viewport[data-reduce="false"] .breath { animation: breathe 6.4s ease-in-out infinite; }
-  .viewport[data-reduce="false"] .gesture { transition: transform 480ms ease-out; }
-  .viewport[data-reduce="false"][data-pose="listening"] .gesture {
-    transform: perspective(720px) translate3d(-.2%, -.7%, 0) rotateX(3deg) rotateZ(-1deg);
-  }
-  .viewport[data-reduce="false"][data-pose="replying"] .gesture { animation: acknowledge 1.35s ease-in-out; }
-  .viewport[data-reduce="false"][data-pose="speaking"] .gesture { animation: speaking 5.4s ease-in-out infinite; }
-  .viewport[data-reduce="false"] .eyes { animation: blink 8.2s linear infinite; }
-  .viewport[data-reduce="false"][data-pose="speaking"] .mouth { transition: opacity 65ms ease-out; }
+.viewport:not([data-motion="off"]) .breath { animation: breathe 6.4s ease-in-out infinite; }
+.viewport:not([data-motion="off"]) .gesture { transition: transform 480ms ease-out; }
+.viewport:not([data-motion="off"])[data-pose="listening"] .gesture {
+  transform: perspective(720px) translate3d(-.2%, -.7%, 0) rotateX(3deg) rotateZ(-1deg);
 }
+.viewport:not([data-motion="off"])[data-pose="replying"] .gesture { animation: acknowledge 1.35s ease-in-out; }
+.viewport:not([data-motion="off"])[data-pose="speaking"] .gesture { animation: speaking 5.4s ease-in-out infinite; }
+.viewport:not([data-motion="off"]) .eyes { animation: blink 8.2s linear infinite; }
+.viewport[data-pose="speaking"] .mouth { transition: opacity 65ms ease-out; }
 
 @keyframes breathe {
   0%, 100% { transform: translateY(0) scale(1.035); }
@@ -69,6 +68,12 @@
   28.2%, 77.2% { opacity: 1; }
 }
 
+@keyframes mouthCadence {
+  0%, 72%, 100% { opacity: 0; }
+  29% { opacity: .78; }
+  54% { opacity: .48; }
+}
+
 @media (max-width: 767px) {
   .viewport { aspect-ratio: auto; height: clamp(173px, 50vw, 268px); }
   .frame {
@@ -88,5 +93,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .viewport .mouth { visibility: hidden; }
+  .viewport[data-motion="system"]:not([data-motion="off"]) :is(.breath, .gesture, .eyes) {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
 }

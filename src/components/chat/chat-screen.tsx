@@ -30,7 +30,7 @@ export function ChatScreen() {
   const chat = useChat()
   const [draft, setDraft] = useState("")
   const [autoplay, setAutoplay] = useState(true)
-  const [motion, setMotion] = useState(true)
+  const [motion, setMotion] = useState<boolean | null>(null)
   const [osReduced, setOsReduced] = useState(false)
   const [hasLocalSpeech, setHasLocalSpeech] = useState(false)
   const [showLatest, setShowLatest] = useState(false)
@@ -39,7 +39,8 @@ export function ChatScreen() {
   const composing = useRef(false)
   const stickToBottom = useRef(true)
   const autoPlayed = useRef<string | null>(null)
-  const voice = useSpeech(osReduced || !motion)
+  const voice = useSpeech()
+  const fullMotion = motion ?? !osReduced
   const latest = chat.turns.at(-1)?.answer
   const canTryLocal = hasLocalSpeech
 
@@ -54,7 +55,8 @@ export function ChatScreen() {
     window.speechSynthesis?.addEventListener("voiceschanged", detectSpeech)
     try {
       setAutoplay(localStorage.getItem("jesus-voice-autoplay") !== "off")
-      setMotion(localStorage.getItem("jesus-avatar-motion") !== "off")
+      const savedMotion = localStorage.getItem("jesus-avatar-motion")
+      if (savedMotion === "on" || savedMotion === "off") setMotion(savedMotion === "on")
     } catch { /* The UI still works without persistent settings. */ }
     return () => {
       media.removeEventListener("change", refresh)
@@ -108,8 +110,9 @@ export function ChatScreen() {
   }
 
   function toggleMotion() {
-    setMotion(!motion)
-    storePreference("jesus-avatar-motion", !motion)
+    const next = !fullMotion
+    setMotion(next)
+    storePreference("jesus-avatar-motion", next)
   }
 
   function scrollToLatest() {
@@ -142,7 +145,7 @@ export function ChatScreen() {
       <main className="shell workspace">
         <aside className="avatar-card" aria-label="예수님 아바타와 재생 설정">
           <JesusAvatar phase={chat.phase} voice={voice.state.status} mouth={voice.mouth}
-            hasReply={Boolean(latest)} reduced={osReduced || !motion} />
+            hasReply={Boolean(latest)} motion={motion === null ? "system" : motion ? "on" : "off"} />
           <div className="avatar-controls">
             <div className="avatar-label">
               <span>예수님 아바타</span>
@@ -153,8 +156,9 @@ export function ChatScreen() {
                 aria-label="음성 자동 재생">
                 <span className="speaker-icon" aria-hidden="true">◖))</span><span>음성</span>
               </button>
-              <button type="button" className="toggle" aria-pressed={motion && !osReduced} disabled={osReduced}
-                onClick={toggleMotion} aria-label="아바타 모션">
+              <button type="button" className="toggle" aria-pressed={fullMotion}
+                onClick={toggleMotion} aria-label="아바타 모션"
+                title={motion === null && osReduced ? "모션을 누르면 고개 움직임도 켤 수 있어요." : undefined}>
                 <span aria-hidden="true">≋</span><span>모션</span>
               </button>
             </div>
@@ -211,7 +215,7 @@ export function ChatScreen() {
           <div className="chat-progress">
             {chat.phase !== "idle" && (
               <p role="status"><span className="activity" aria-hidden="true"><i /><i /><i /></span>
-                {chat.phase === "web" ? "웹에서 근거 확인 중" : "성경과 연구 자료 확인 중"}</p>
+                {chat.phase === "web" ? "답변을 정리하는 중" : "질문을 살펴보는 중"}</p>
             )}
             {showLatest && <button className="jump" type="button" onClick={scrollToLatest}>최신 답변 ↓</button>}
           </div>

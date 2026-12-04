@@ -66,6 +66,16 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
 .answer-body { border: 1px solid var(--line); border-radius: 3px 12px 12px; background: var(--paper); padding: 13px 14px 11px; }
 .answer-paragraph + .answer-paragraph { margin-top: 14px; }
 .answer-paragraph p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; font-size: .89rem; }
+.song-recommendations h3 { margin: 0 0 5px; color: #704127; font-size: .79rem; font-weight: 700; }
+.song-recommendations { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 11px; }
+.song-recommendations ul { margin: 0; padding: 0; list-style: none; }
+.song-recommendations li { padding: 7px 0; overflow-wrap: anywhere; }
+.song-recommendations li + li { border-top: 1px solid #f0e9df; }
+.song-recommendations a { color: #704127; font-size: .83rem; font-weight: 700; text-underline-offset: 3px; }
+.song-destination { display: inline-block; margin-left: 4px; font-size: .74rem; font-weight: 400; }
+.song-recommendations small, .song-recommendations p { color: var(--muted); font-size: .74rem; line-height: 1.55; }
+.song-recommendations small { display: inline-block; margin-left: 8px; }
+.song-recommendations p { margin: 3px 0 0; }
 .citations { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .cite { display: inline-block; color: #704127; background: #f5ecdf; border: 1px solid #eee0cf; border-radius: 5px; padding: 4px 7px; font-size: .7rem; text-decoration: none; overflow-wrap: anywhere; max-width: 100%; }
 a.cite:hover { text-decoration: underline; }

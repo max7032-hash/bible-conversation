@@ -36,6 +36,80 @@ const pattern = new RegExp(
   "(?:\\s*[–—~-]\\s*(\\d{1,3})(?::(\\d{1,3}))?\\s*절?)?(?:장|편)?(?!\\d)", "giu",
 )
 
+const koreanNames = new Map(books.flatMap((book) => book.aliases
+  .filter((alias) => alias !== book.name && /^[가-힣]+$/u.test(alias))
+  .map((alias) => [alias, book.name] as const)))
+const shortNames = [...koreanNames.keys()].sort((a, b) => b.length - a.length).join("|")
+const shortCitation = new RegExp(
+  "(?<![\\p{L}\\p{N}])(" + shortNames + ")\\.?\\s*(?=\\d{1,3}\\s*(?:[:장편절]|[–—~-]\\s*\\d{1,3}\\s*[장편]|(?=[),;]|$)))", "gu",
+)
+const shortParenthesis = new RegExp("\\(\\s*(" + shortNames + ")\\s*\\)", "gu")
+const shortNameQuestion = new RegExp(
+  "^(?:성경(?:의)?\\s*(?:약어|줄임말)?\\s*)?[('‘“\"]?(" + shortNames + ")[)'’”\"]?(?:은|는|이|가)?\\s*" +
+  "(?:(?:무슨\\s*(?:책|뜻)|(?:어느|어떤)\\s*책|뭐(?:야|예요)?|무엇(?:인가요)?|뜻|의미|약어|줄임말)[\\p{L}\\s]*)?[?!.]*$", "u",
+)
+
+export function expandBibleAbbreviations(text: string) {
+  return text.replace(shortCitation, (entry: string, alias: string) => {
+    const name = koreanNames.get(alias)
+    return name ? name + " " : entry
+  }).replace(shortParenthesis, (entry: string, alias: string) => {
+    const name = koreanNames.get(alias)
+    return name ? "(" + name + ")" : entry
+  })
+}
+
+export function bibleNameInQuestion(question: string) {
+  const alias = shortNameQuestion.exec(question.trim())?.[1]
+  return alias ? koreanNames.get(alias) : undefined
+}
+
+const referenceWithParticle = new RegExp(pattern.source + "([은는이가을를과와])?", pattern.flags)
+const particlePairs = ["은는", "이가", "을를", "과와"]
+
+export function withoutBibleReferenceNumbers(text: string) {
+  return expandBibleAbbreviations(text)
+    .replace(/\s*\(([^()]+)\)/gu, (entry: string, content: string) => {
+      const refs = content.split(/[,;·]/u)
+      return refs.every((ref) => {
+        const item = ref.trim()
+        const match = [...item.matchAll(pattern)][0]
+        return (match?.[0] === item && /[:장편절]/u.test(item.slice(match[1].length)))
+          || /^\d{1,3}(?::\d{1,3}|[장편절])(?:\s*[-–—~]\s*\d{1,3}(?::\d{1,3}|[장편절])?)?$/u.test(item)
+      }) ? "" : entry
+    })
+    .replace(referenceWithParticle, (
+      entry: string, alias: string, _chapter: string, _verse?: string, _end?: string, _endVerse?: string, particle?: string,
+    ) => {
+      if (!/[:장편절]/u.test(entry.slice(alias.length))) return entry
+      const name = byAlias.get(alias.toLowerCase().replace(/\s/g, ""))?.name
+      if (!name) return entry
+      const pair = particle && particlePairs.find((candidate) => candidate.includes(particle))
+      const endsWithConsonant = (name.charCodeAt(name.length - 1) - 0xac00) % 28 !== 0
+      return name + (pair ? pair[endsWithConsonant ? 0 : 1] : "")
+    })
+}
+
+const chapterVerse = "[1-9]\\d{0,2}\\s*[:：]\\s*[1-9]\\d{0,2}절?"
+const rangeMark = "[-–—~]"
+const spokenRef = new RegExp(
+  "(?<![\\p{L}\\p{N}:/])(?:(" + books.map(({ name }) => name).join("|") + ")\\s*|(?=" + chapterVerse + "\\s*" + rangeMark + "))" +
+  "([1-9]\\d{0,2})\\s*[:：]\\s*([1-9]\\d{0,2})절?(?:\\s*" + rangeMark +
+  "\\s*([1-9]\\d{0,2})(?:\\s*[:：]\\s*([1-9]\\d{0,2}))?절?)?(?![\\d:/])", "gu",
+)
+
+export function biblePassagesForSpeech(text: string) {
+  return expandBibleAbbreviations(text).replace(spokenRef, (
+    match: string, book: string | undefined, chapter: string, verse: string, rangeEnd?: string, endVerse?: string,
+  ) => {
+    if (!book && !rangeEnd) return match
+    const unit = book === "시편" ? "편 " : "장 "
+    const start = (book ? book + " " : "") + chapter + unit + verse + "절"
+    if (!rangeEnd) return start
+    return start + "에서 " + (endVerse ? rangeEnd + unit + endVerse : rangeEnd) + "절"
+  })
+}
+
 export type BibleRef = {
   id: string
   book: string
@@ -49,12 +123,14 @@ export type BibleRef = {
 
 export function bibleReferences(text: string): BibleRef[] {
   const found = new Map<string, BibleRef>()
-  for (const match of text.matchAll(pattern)) {
+  const citations = expandBibleAbbreviations(text)
+  for (const match of citations.matchAll(pattern)) {
     const book = byAlias.get(match[1].toLowerCase().replace(/\s/g, ""))
     const chapter = Number(match[2])
     const verse = match[3] ? Number(match[3]) : null
     const endChapter = match[5] || (verse === null && match[4]) ? Number(match[4]) : chapter
     const endVerse = match[5] ? Number(match[5]) : verse !== null && match[4] ? Number(match[4]) : verse
+    if (match[1] === "약" && verse === null && /^(?:\s*[\p{L}%]|[.,]\d)/u.test(citations.slice(match.index + match[0].length))) continue
     if (!book || chapter < 1 || endChapter < chapter || endChapter > book.chapters) continue
     if (verse === 0 || endVerse === 0 || (endChapter === chapter && verse !== null && endVerse !== null && endVerse < verse)) continue
     const start = verse === null ? String(chapter) : chapter + ":" + verse
@@ -62,8 +138,10 @@ export function bibleReferences(text: string): BibleRef[] {
     const range = end === null ? start : start + "–" + end
     const label = book.name + " " + range + (verse === null ? (book.id === "PSA" ? "편" : "장") : "")
     const id = "bible:" + book.id + ":" + range
+    const publisherBook = book.id === "JON" ? "jnh" : book.id.toLowerCase()
+    const query = new URLSearchParams({ version: "GAE", book: publisherBook, chap: String(chapter), sec: String(verse ?? 1) })
     found.set(id, { id, book: book.id, chapter, verse, endChapter, endVerse, label,
-      url: "https://bible.bskorea.or.kr/bible/NKRV/" + book.id + "." + chapter + (verse === null ? "" : "." + verse) })
+      url: "https://www.bskorea.or.kr/bible/korbibReadpage.php?" + query })
   }
   return [...found.values()]
 }

@@ -1,30 +1,47 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { answerSpeechText } from "@/lib/answer-speech"
 import type { Answer } from "@/lib/contracts"
+import { readSpeechFrames, speechStreamType } from "@/lib/speech-frames"
 import { findLocalKoreanMaleVoice, gentleKoreanVoice } from "@/lib/voice-profile"
 
-export type MouthPose = "closed" | "half" | "open"
+export type MouthPose = "closed" | "half" | "open" | "timed"
 export type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "blocked" | "ended" | "error"
 export type SpeechState = { status: SpeechStatus; id: string | null; detail?: string }
+type Clips = { urls: string[]; complete: boolean }
+type Playback = { id: string; status: SpeechStatus; local: boolean; position: number; clips: Clips; failed: boolean }
+
+async function* responseChunks(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader()
+  try {
+    while (true) {
+      const part = await reader.read()
+      if (part.done) return
+      yield part.value
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined)
+    reader.releaseLock()
+  }
+}
 
 export function mouthPose(rms: number, playing: boolean, reduced: boolean): MouthPose {
   if (!playing || reduced || rms < 0.018) return "closed"
   return rms < 0.065 ? "half" : "open"
 }
 
-export function useSpeech(reduced: boolean) {
+export function useSpeech() {
   const [state, setState] = useState<SpeechState>({ status: "idle", id: null })
   const [mouth, setMouth] = useState<MouthPose>("closed")
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const contextRef = useRef<AudioContext | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
-  const current = useRef<{ id: string; status: SpeechStatus; local: boolean } | null>(null)
+  const current = useRef<Playback | null>(null)
   const controller = useRef<AbortController | null>(null)
-  const urls = useRef(new Map<string, string>())
+  const savedClips = useRef(new Map<string, Clips>())
   const frame = useRef(0)
   const syllable = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const reducedRef = useRef(reduced)
 
   function update(status: SpeechStatus, detail?: string) {
     if (!current.current) return
@@ -39,24 +56,22 @@ export function useSpeech(reduced: boolean) {
     setMouth("closed")
   }, [])
 
-  useEffect(() => {
-    reducedRef.current = reduced
-    if (reduced) closeMouth()
-  }, [reduced, closeMouth])
-
   function analyse() {
     const analyser = analyserRef.current
-    if (!analyser || reducedRef.current) return
+    setMouth("timed")
+    if (!analyser) return
     cancelAnimationFrame(frame.current)
     const data = new Float32Array(analyser.fftSize)
     let previous = 0
-    let previousPose: MouthPose = "closed"
+    let previousPose: MouthPose = "timed"
+    let measured = false
     function sample() {
-      if (!analyser || current.current?.status !== "playing" || reducedRef.current) return
+      if (!analyser || current.current?.status !== "playing") return
       analyser.getFloatTimeDomainData(data)
       const energy = data.reduce((sum, value) => sum + value ** 2, 0)
       previous = previous * 0.55 + Math.sqrt(energy / data.length) * 0.45
-      const pose = mouthPose(previous, true, reducedRef.current)
+      measured ||= previous >= .013
+      const pose = measured ? mouthPose(previous, true, false) : "timed"
       if (pose !== previousPose) {
         previousPose = pose
         setMouth(pose)
@@ -66,24 +81,51 @@ export function useSpeech(reduced: boolean) {
     frame.current = requestAnimationFrame(sample)
   }
 
+  function currentClip(element: HTMLAudioElement) {
+    const target = current.current
+    return target && !target.local && target.clips.urls[target.position] === element.src ? target : null
+  }
+
+  async function startClip(target: Playback) {
+    const element = audioRef.current
+    if (!element || target !== current.current) return
+    const url = target.clips.urls[target.position]
+    if (!url) {
+      if (target.failed) update("error", "다음 음성을 불러오지 못했어요. 다시 시도해 주세요.")
+      else update(target.clips.complete ? "ended" : "loading")
+      return
+    }
+    if (element.src !== url) element.src = url
+    try {
+      await element.play()
+    } catch (error) {
+      if (current.current !== target) return
+      closeMouth()
+      const blocked = error instanceof DOMException && error.name === "NotAllowedError"
+      update(blocked ? "blocked" : "error", blocked ? "음성으로 듣기 버튼을 눌러 주세요." : "음성을 재생할 수 없었어요.")
+    }
+  }
+
   function activate() {
     if (!audioRef.current) {
       const element = new Audio()
       element.preload = "auto"
       element.onplaying = () => {
-        if (!current.current || current.current.local || urls.current.get(current.current.id) !== element.src) return
+        if (!currentClip(element)) return
         update("playing")
         analyse()
       }
       element.onwaiting = () => {
-        if (!current.current || current.current.local || current.current.status !== "playing") return
+        if (currentClip(element)?.status !== "playing") return
         closeMouth()
         update("loading")
       }
       element.onended = () => {
-        if (!current.current || current.current.local || urls.current.get(current.current.id) !== element.src) return
+        const target = currentClip(element)
+        if (!target || !element.ended) return
         closeMouth()
-        update("ended")
+        target.position++
+        void startClip(target)
       }
       audioRef.current = element
     }
@@ -105,12 +147,16 @@ export function useSpeech(reduced: boolean) {
   }
 
   const stop = useCallback(() => {
-    const wasLocal = current.current?.local
+    const previous = current.current
     current.current = null
     controller.current?.abort()
     controller.current = null
     audioRef.current?.pause()
-    if (wasLocal && "speechSynthesis" in window) window.speechSynthesis.cancel()
+    if (previous?.local && "speechSynthesis" in window) window.speechSynthesis.cancel()
+    if (previous && !previous.clips.complete) {
+      for (const url of previous.clips.urls) URL.revokeObjectURL(url)
+      savedClips.current.delete(previous.id)
+    }
     closeMouth()
     setState({ status: "idle", id: null })
   }, [closeMouth])
@@ -119,12 +165,14 @@ export function useSpeech(reduced: boolean) {
     stop()
     audioRef.current?.removeAttribute("src")
     audioRef.current?.load()
-    for (const url of urls.current.values()) URL.revokeObjectURL(url)
-    urls.current.clear()
+    for (const clips of savedClips.current.values()) {
+      for (const url of clips.urls) URL.revokeObjectURL(url)
+    }
+    savedClips.current.clear()
   }
 
   useEffect(() => {
-    const saved = urls.current
+    const saved = savedClips.current
     return () => {
       current.current = null
       controller.current?.abort()
@@ -144,7 +192,9 @@ export function useSpeech(reduced: boolean) {
       cancelAnimationFrame(frame.current)
       if (syllable.current) clearTimeout(syllable.current)
       if ("speechSynthesis" in window) window.speechSynthesis.cancel()
-      for (const url of saved.values()) URL.revokeObjectURL(url)
+      for (const clips of saved.values()) {
+        for (const url of clips.urls) URL.revokeObjectURL(url)
+      }
       saved.clear()
     }
   }, [])
@@ -161,7 +211,8 @@ export function useSpeech(reduced: boolean) {
       update("error", "기기에서 사용할 수 있는 한국어 남성 음성이 없어요. 한국어 남성 음성을 설치하거나 Azure 음성을 연결해 주세요.")
       return
     }
-    const utterance = new SpeechSynthesisUtterance(answer.paragraphs.map((item) => item.text).join(" "))
+    const references = answer.showBibleReferences ? answer.sources : []
+    const utterance = new SpeechSynthesisUtterance(answerSpeechText(answer.paragraphs, answer.recommendations, references))
     utterance.lang = "ko-KR"
     utterance.voice = korean
     utterance.rate = gentleKoreanVoice.rate
@@ -169,13 +220,16 @@ export function useSpeech(reduced: boolean) {
     utterance.volume = gentleKoreanVoice.volume
     const target = current.current
     utterance.onstart = () => {
-      if (current.current === target) update("playing")
+      if (current.current === target) {
+        setMouth("timed")
+        update("playing")
+      }
     }
     utterance.onboundary = () => {
-      if (current.current !== target || current.current?.status !== "playing" || reducedRef.current) return
+      if (current.current !== target || current.current?.status !== "playing") return
       if (syllable.current) clearTimeout(syllable.current)
       setMouth("half")
-      syllable.current = setTimeout(() => setMouth("closed"), 130)
+      syllable.current = setTimeout(() => setMouth("timed"), 130)
     }
     utterance.onend = () => {
       if (current.current !== target) return
@@ -204,59 +258,69 @@ export function useSpeech(reduced: boolean) {
       update("paused")
       return
     }
-    if (previous?.id === answer.messageId && previous.status === "paused") {
+    if (previous?.id === answer.messageId && (previous.status === "paused" || previous.status === "blocked")) {
       if (previous.local) {
         window.speechSynthesis.resume()
+        setMouth("timed")
         update("playing")
-      } else {
-        await audioRef.current?.play().catch(() => {
-          if (current.current === previous) update("blocked", "재생 버튼을 눌러 다시 시작해 주세요.")
-        })
-      }
+      } else await startClip(previous)
       return
     }
 
     stop()
-    const target = { id: answer.messageId, status: "loading" as SpeechStatus, local: !speech }
+    const clips = savedClips.current.get(answer.messageId) ?? { urls: [], complete: false }
+    const target: Playback = { id: answer.messageId, status: "loading", local: !speech, position: 0, clips, failed: false }
     current.current = target
     update("loading")
     if (!speech) {
       readLocally(answer)
       return
     }
+    if (clips.complete) {
+      await startClip(target)
+      return
+    }
 
     const request = new AbortController()
     controller.current = request
     const isCurrent = () => current.current === target && !request.signal.aborted
+    savedClips.current.set(answer.messageId, clips)
+    function append(blob: Blob) {
+      if (!isCurrent()) return
+      clips.urls.push(URL.createObjectURL(blob))
+      if (target.position === clips.urls.length - 1 && target.status === "loading") void startClip(target)
+    }
     try {
-      let url = urls.current.get(answer.messageId)
-      if (!url) {
-        if (Date.parse(speech.expiresAt) <= Date.now()) {
-          update("error", "음성 생성 시간이 만료됐어요. 질문을 다시 보내 주세요.")
-          return
-        }
-        const response = await fetch("/api/speech", {
-          method: "POST", headers: { "Content-Type": "application/json" }, signal: request.signal,
-          body: JSON.stringify({ messageId: answer.messageId, text: speech.text, token: speech.token }),
-        })
-        if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) throw new Error("Speech request failed")
-        const blob = await response.blob()
-        if (!isCurrent()) return
-        url = URL.createObjectURL(blob)
-        urls.current.set(answer.messageId, url)
+      if (Date.parse(speech.expiresAt) <= Date.now()) {
+        update("error", "음성 생성 시간이 만료됐어요. 질문을 다시 보내 주세요.")
+        return
       }
-      if (!isCurrent() || !audioRef.current) return
-      audioRef.current.src = url
-      try {
-        await audioRef.current.play()
-      } catch (error) {
-        if (isCurrent()) {
-          const blocked = error instanceof DOMException && error.name === "NotAllowedError"
-          update(blocked ? "blocked" : "error", blocked ? "버튼을 눌러 음성을 재생해 주세요." : "음성을 재생할 수 없었어요.")
+      const response = await fetch("/api/speech", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: request.signal,
+        body: JSON.stringify({ messageId: answer.messageId, text: speech.text, token: speech.token, stream: true }),
+      })
+      const contentType = response.headers.get("content-type")
+      if (!response.ok) throw new Error("Speech request failed")
+      if (contentType?.startsWith(speechStreamType) && response.body) {
+        for await (const frame of readSpeechFrames(responseChunks(response.body))) {
+          if (!isCurrent()) return
+          if (frame.length < 44) throw new Error("Empty audio frame")
+          append(new Blob([frame], { type: "audio/wav" }))
         }
+      } else if (contentType?.startsWith("audio/")) {
+        append(await response.blob())
+      } else {
+        throw new Error("Invalid audio response")
       }
+      if (!isCurrent()) return
+      if (!clips.urls.length) throw new Error("Empty speech stream")
+      clips.complete = true
+      if (target.position >= clips.urls.length && target.status === "loading") update("ended")
     } catch {
-      if (isCurrent()) update("error", "음성을 불러오지 못했어요. 다시 시도해 주세요.")
+      if (isCurrent()) {
+        target.failed = true
+        if (target.status === "loading") update("error", "음성을 불러오지 못했어요. 다시 시도해 주세요.")
+      }
     }
   }
 

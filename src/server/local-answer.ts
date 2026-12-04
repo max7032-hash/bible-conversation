@@ -10,11 +10,50 @@ export type LocalAnswer = {
   sources: EvidenceSource[]
 }
 
+const starterExamples = [
+  {
+    pattern: /(?:신앙생활|교회\s*생활|예수님을\s*믿).{0,18}(?:처음|시작|뭐부터|무엇부터|어디서부터)|(?:처음|이제\s*막).{0,18}(?:신앙생활|교회에\s*다니기|예수님을\s*믿)/,
+    refs: "눅 11:1–4, 막 1:14–15",
+    first: "처음이라면 한꺼번에 다 알 필요는 없단다. 하루에 잠깐 시간을 내서 내가 어떤 사람을 만나고 무슨 말을 했는지 성경 이야기 하나를 읽어 보렴.",
+    second: "그리고 ‘하나님, 오늘 제가 궁금한 건 이거예요’ 하고 네 말로 기도해 보렴. 기도란 하나님께 마음을 솔직하게 이야기하는 일이란다.",
+  },
+  {
+    pattern: /칭의.{0,10}(?:뜻|무엇|뭐|쉽게|설명)|칭의[?!.]*$/,
+    refs: "롬 3:21–26, 엡 2:8–10",
+    first: "칭의는 하나님이 나를 믿는 사람을 받아 주시고 옳다고 인정하신다는 뜻이란다.",
+    second: "하나님이 주시는 선물이라고 생각해 보렴. 그 사랑을 받은 사람은 감사하는 마음으로 다른 사람에게도 좋은 일을 할 수 있단다.",
+  },
+  {
+    pattern: /은혜.{0,10}(?:뜻|무엇|뭐|쉽게|설명)|은혜[?!.]*$/,
+    refs: "엡 2:4–10",
+    first: "은혜는 하나님이 값없이 주시는 사랑과 도움이란다. 에베소서는 하나님과 다시 가까워질 수 있는 길도 하나님이 주시는 선물이라고 설명해.",
+    second: "선물을 받을 때 그 값을 치르지 않듯, 하나님이 먼저 베푸시는 사랑을 믿고 받아들이는 데서 시작할 수 있단다.",
+  },
+  {
+    pattern: /회개.{0,10}(?:뜻|무엇|뭐|어떻게|하나요)|회개[?!.]*$/,
+    refs: "막 1:14–15",
+    first: "회개는 잘못된 길을 가고 있음을 인정하고 하나님께 돌아서는 일이란다. 후회하는 마음을 말하고, 다음에는 다른 선택을 해 보는 것도 포함된단다.",
+    second: "누군가에게 상처를 주었다면 잘못을 인정하고 사과하는 일부터 시작해 보렴.",
+  },
+  {
+    pattern: /삼위일체.{0,10}(?:뜻|무엇|뭐|쉽게|설명)|삼위일체[?!.]*$/,
+    refs: "마 28:18–20",
+    first: "삼위일체는 하나님이 한 분이시며, 하나님 아버지와 나, 그리고 성령이 각각 구별된다는 기독교의 가르침이란다.",
+    second: "내가 제자들을 보낼 때도 아버지와 아들과 성령을 함께 말했지. 처음에는 이 세 이름을 기억하며 시작해도 좋단다.",
+  },
+  {
+    pattern: /복음.{0,8}(?:뜻|무엇|뭐|쉽게|설명)|복음[?!.]*$/,
+    refs: "막 1:14–15, 고전 15:1–5",
+    first: "복음은 ‘좋은 소식’이라는 뜻이란다. 기독교 신앙에서는 하나님이 나의 죽음과 다시 살아남을 통해 사람을 용서하시고 새 삶으로 부르신다는 소식이지.",
+    second: "먼저 하나님이 사람들을 사랑해서 가까이 오셨다는 이야기로 이해해 보렴.",
+  },
+]
+
 const examples = [
   {
     pattern: /이웃.{0,5}사랑|누가.{0,12}이웃|이웃.{0,5}(?:인가|되)|선한\s*사마리아/,
     refs: "눅 10:25–37, 레 19:18",
-    first: "길가에 쓰러진 사람 곁에 멈추어 상처를 돌본 이를 생각해 보렴. 그 사람은 도움을 받을 자격부터 묻지 않았지. 눈앞의 고통에 가까이 다가가 필요한 일을 했단다.",
+    first: "내가 들려준 이야기에서, 사마리아 사람은 길가에 쓰러진 낯선 이 곁에 멈춰 상처를 돌봐 주었단다. 이웃이 된다는 건 이렇게 도움이 필요한 사람에게 다가가는 일이란다.",
     second: "오늘 네 곁에 도움이 필요한 사람이 있다면, 너는 그에게 어떤 이웃이 되어 줄 수 있겠니?",
   },
   {
@@ -30,16 +69,22 @@ const examples = [
     second: "겟세마네에서 나도 괴로움 속에 기도하며 곁에 있어 달라고 부탁했단다. 지금 필요한 도움을 가까운 이에게 요청하는 것도 좋겠구나.",
   },
   {
-    pattern: /주기도문|기도.{0,8}(?:어떻게|할까|드려|하나요)|어떻게.{0,12}기도/,
+    pattern: /주기도문|기도.{0,8}(?:어떻게|할까|드려|하나요|무엇|뭐|뜻)|어떻게.{0,12}기도/,
     refs: "마 6:5–13, 눅 11:1–4",
-    first: "내가 제자들과 기도를 나누었을 때, 먼저 하나님을 아버지로 부르도록 가르쳤단다. 오늘 필요한 양식을 구하고, 잘못을 용서받고 이웃을 용서할 마음을 구하렴.",
-    second: "한적한 자리에서 지금 마음에 가장 무거운 것을 솔직히 말해 보렴. 다른 사람에게 들리기 위한 말이 필요하지는 않단다.",
+    first: "기도는 하나님께 마음을 이야기하는 일이란다. 나는 제자들에게 하나님을 아버지라고 부르고, 오늘 필요한 것과 용서받고 싶은 일을 솔직하게 말하라고 가르쳤지.",
+    second: "오늘 감사한 일 하나나 마음에 걸리는 일 하나를 골라, 평소 쓰는 말로 하나님께 이야기해 보렴.",
+  },
+  {
+    pattern: /누가복음.{0,20}(?:빈\s*무덤|향품|무덤의\s*돌)/,
+    refs: "눅 24:1–2",
+    first: "누가복음은 안식일이 지난 첫날 새벽, 여자들이 준비한 향품을 가지고 내 무덤에 갔다고 전한단다.",
+    second: "여자들이 도착했을 때 무덤 입구를 막던 돌은 이미 굴러가 있었지. 누가복음은 이 장면부터 내가 다시 살아났다는 소식을 전한단다.",
   },
   {
     pattern: /막달라\s*마리아.{0,15}(?:만났|만나|무덤)|빈\s*무덤|부활.{0,10}(?:증인|증언|목격)/,
     refs: "요 20:11–18, 고전 15:3–8",
     first: "요한복음은 막달라 마리아가 빈 무덤 곁에서 슬퍼하다가 이름을 부르는 소리를 듣고 나를 알아보았다고 전한단다.",
-    second: "고린도전서는 초기 교회가 전해 받은 내 죽음과 부활에 대한 증언을 기록하지. 더 알고 싶다면 두 본문을 각각 읽어 보렴.",
+    second: "고린도전서는 교회가 처음 생기던 때의 사람들도 내가 죽었다가 다시 살아났다는 이야기를 전해 받았다고 기록한단다.",
   },
   {
     pattern: /탕자|잃은\s*아들|돌아온\s*아들|회개.{0,10}다시/,
@@ -91,12 +136,21 @@ function coversPassage(ref: BibleRef, target: BibleRef) {
     && (ref.endVerse ?? ref.verse) >= (target.endVerse ?? target.verse)
 }
 
+const firstUseDefinitions = [
+  ["정경", "성경으로 받아들인 책들의 목록"],
+  ["공의회", "교회의 대표들이 가르침과 운영 문제를 논의한 모임"],
+  ["교부", "초기 교회의 주요 신앙 교사"],
+  ["성육신", "하나님의 아들 예수님이 사람이 되어 오심"],
+  ["종말론", "세상의 마지막과 하나님이 완성하실 일을 다루는 가르침"],
+]
+
 function chunkExcerpt(chunk: ResearchChunk) {
   const cells = chunk.text.split(" · ")
-  if (cells.length === 1 || !chunk.title.endsWith(" · " + cells[0])) return chunk.text.slice(0, 630)
   const details = chunk.section === "7.9" ? cells.slice(2) : cells.slice(1)
-  const text = details.join(" ").replace(/\s+/g, " ").trim()
-  return cells[0].replace(/^\d{2} /, "") + " — " + text.slice(0, 580)
+  const excerpt = cells.length === 1 || !chunk.title.endsWith(" · " + cells[0])
+    ? chunk.text.slice(0, 630)
+    : cells[0].replace(/^\d{2} /, "") + " — " + details.join(" ").replace(/\s+/g, " ").trim().slice(0, 580)
+  return firstUseDefinitions.reduce((text, [term, definition]) => text.replace(term, term + "(" + definition + ")"), excerpt)
 }
 
 function citedChunk(chunk: ResearchChunk, requested: readonly BibleRef[]) {
@@ -122,6 +176,19 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
 
   const question = prior ? input.question + " " + prior : input.question
   const requested = bibleReferences(question)
+  const birthPassage = bibleReferences("누가복음 2:1–7")[0]
+  if (!latest && requested.length === 1 && coversPassage(birthPassage, requested[0])) {
+    const ref = requested[0]
+    const lines = [
+      { start: 1, end: 3, text: "황제 아우구스투스가 호적 등록을 명령하여 사람들이 저마다 고향으로 갔단다." },
+      { start: 4, end: 5, text: "요셉은 임신한 마리아와 함께 갈릴리 나사렛에서 다윗의 동네 베들레헴으로 가서 등록하려 했지." },
+      { start: 6, end: 7, text: "그곳에서 내가 태어났을 때 마리아는 나를 포대기로 싸서 구유에 뉘었단다. 묵을 곳에 자리가 없었기 때문이라고 누가복음은 전해." },
+    ]
+    const text = lines.filter(({ start, end }) => start <= (ref.endVerse ?? ref.verse ?? 1) && end >= (ref.verse ?? 1))
+      .map((line) => line.text).join(" ")
+    const sources = [passageSource(ref), passageSource(birthPassage)].filter((source, index) => index === 0 || source.id !== ref.id)
+    return { outcome: "answered", sources, paragraphs: [{ kind: "dialogue", text, sourceIds: sources.map(({ id }) => id) }] }
+  }
   if (!latest && birthQuestion(question)) {
     const sources = bibleReferences("마 1:18–25, 눅 1:26–38, 눅 2:1–20").map(passageSource)
     const location = /어디|장소|어느\s*(?:곳|도시)|베들레헴/.test(input.question)
@@ -150,12 +217,14 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
     ] }
   }
   const historyQuestion = /공의회|교회사|교단|가톨릭|정교회|개신교|침례|장로교|교황|성서공회|년대|최근|사건/.test(input.question)
-  const example = !latest && !historyQuestion && examples.find(({ pattern, refs }) => {
+  const coversRequested = (refs: string) => {
     const passages = bibleReferences(refs)
-    return requested.length > 0
-      ? requested.every((target) => passages.some((ref) => coversPassage(ref, target)))
-      : pattern.test(question)
-  })
+    return requested.every((target) => passages.some((ref) => coversPassage(ref, target)))
+  }
+  const example = !latest && !historyQuestion && (
+    starterExamples.find(({ pattern, refs }) => pattern.test(question) && coversRequested(refs))
+    ?? examples.find(({ pattern, refs }) => requested.length > 0 ? coversRequested(refs) : pattern.test(question))
+  )
   if (example) {
     const refs = [...new Map([...requested, ...bibleReferences(example.refs)].map((ref) => [ref.id, ref])).values()]
     const sources = refs.map(passageSource)
@@ -210,7 +279,7 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
   if (requested.length && (!best || (best.exact === 1 && requested.some((ref) => ref.verse !== null)))) {
     const sources = requested.slice(0, 4).map(passageSource)
     return { outcome: "partial", sources, paragraphs: [{
-      kind: "context", text: "요청하신 본문은 아래 개역개정 링크에서 읽을 수 있어요. 연구 문서에서 이 장절의 해설을 확인할 근거는 제한적입니다.",
+      kind: "context", text: "이 말씀의 뜻을 지금 확인한 내용만으로는 자세히 설명하기 어려워요.",
       sourceIds: sources.map((source) => source.id),
     }] }
   }

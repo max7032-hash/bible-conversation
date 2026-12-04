@@ -34,6 +34,7 @@ function nodeText(node: HtmlNode): string {
 
 function sourceExcerpt(snippet: HtmlNode) {
   const text = nodeText(snippet).replace(/\s+/gu, " ").trim()
+    .replace(/^\d{1,2}(?:\.\d{1,2})+[.)]?\s+(?=[가-힣]{2,}\s)/u, "")
   const sentences = [...segmenter.segment(text)].map(({ segment }) => segment.trim())
     .filter((sentence) => sentence.length >= 20 && !/[?？]$/u.test(sentence)
       && !/(?:알아보겠습니다|살펴보겠습니다|소개합니다|설명드리겠습니다)[.!]?$/u.test(sentence))
