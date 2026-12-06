@@ -4,11 +4,12 @@ import { bibleReferences, overlaps } from "./bible"
 import { parseResearch, ResearchIndexSchema, researchHash, INDEX_VERSION, type ResearchChunk, type ResearchIndex } from "./chunks"
 
 const commonWords = new Set([
-  "대한", "대해", "관련", "관계", "무슨", "무엇", "어떤", "어떻게", "언제", "누구", "의미", "설명", "해석", "내용", "이야기",
+  "대한", "대해", "관련", "관계", "무슨", "무엇", "어떤", "어떻게", "언제", "누가", "누구", "의미", "설명", "해석", "내용", "이야기",
   "알려", "말해", "말씀", "주세요", "있나", "있을까", "있나요", "인가요", "인가", "예수", "예수님", "성경", "기독교",
   "그런데", "그럼", "그러면", "그러니까", "이유", "왜요", "정리", "최신", "지금", "현재", "오늘", "이번", "최근", "올해",
   "저는", "제가", "개인", "고민", "다니", "해설", "개요", "관련해", "알려주세요", "말씀해주세요",
   "차이", "차이점", "다른", "다른가요", "뜻", "무슨일", "중심", "필요", "정보", "있었나요", "말해줘", "설명해줘",
+  "가장", "왜", "뭐", "뭐였나요", "예수님의", "예수님께서", "성경의",
 ])
 const generalTopics = new Set(["교회", "역사", "사건", "가르침", "사람", "본문", "연구", "발표", "장절", "때문", "주요"])
 const fixedTerms = new Set(["십자가", "빌라도", "여호와", "유대교", "천로역정"])
@@ -42,7 +43,7 @@ export function rankResearch(chunks: readonly ResearchChunk[], question: string)
     : /유아\s*세례/.test(question) ? question + " 유아세례" : question
   const terms = questionTerms(expanded).filter((term) => !generalTopics.has(term)).slice(0, 20)
   const requested = bibleReferences(question)
-  return chunks.map((chunk) => {
+  return chunks.filter(({ section }) => !section.startsWith("39.")).map((chunk) => {
     const title = indexedWords(chunk.title)
     const body = indexedWords(chunk.text)
     const exact = Math.max(0, ...chunk.refs.flatMap((ref) => requested.map((target) => {

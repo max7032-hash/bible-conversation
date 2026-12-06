@@ -130,7 +130,10 @@ export function bibleReferences(text: string): BibleRef[] {
     const verse = match[3] ? Number(match[3]) : null
     const endChapter = match[5] || (verse === null && match[4]) ? Number(match[4]) : chapter
     const endVerse = match[5] ? Number(match[5]) : verse !== null && match[4] ? Number(match[4]) : verse
-    if (match[1] === "약" && verse === null && /^(?:\s*[\p{L}%]|[.,]\d)/u.test(citations.slice(match.index + match[0].length))) continue
+    const following = citations.slice(match.index + match[0].length)
+    if (match[1] === "약" && verse === null && /^(?:\s*[\p{L}%]|[.,]\d)/u.test(following)) continue
+    if (match[1] === "누가" && verse === null && !/[장편]/u.test(match[0])
+      && !/^\s*(?:$|[),;.!?]|요약|본문|보여|읽어|설명|해석)/u.test(following)) continue
     if (!book || chapter < 1 || endChapter < chapter || endChapter > book.chapters) continue
     if (verse === 0 || endVerse === 0 || (endChapter === chapter && verse !== null && endVerse !== null && endVerse < verse)) continue
     const start = verse === null ? String(chapter) : chapter + ":" + verse

@@ -51,13 +51,16 @@ export function useChat() {
     const question = value.trim()
     if (!question || question.length > 1000 || requestRef.current?.question === question) return
     cancel()
-    const completed = turnsRef.current.filter((turn) => turn.answer && turn.id !== retryId)
-    const previousBiblePassages = completed.at(-1)?.answer?.sources
+    const completed = turnsRef.current.filter((turn) => turn.answer && !turn.answer.greetingOnly && turn.id !== retryId)
+    const previousAnswer = completed.at(-1)?.answer
+    const previousBiblePassages = previousAnswer?.sources
       .flatMap((source) => source.kind === "bible" ? [source.passage] : []).slice(0, 8)
+    const previousSongUrls = completed.filter((turn) => turn.answer?.recommendations.length).slice(-4)
+      .flatMap((turn) => turn.answer?.recommendations.map((song) => song.url) ?? [])
     const history: ChatRequest["history"] = completed.flatMap((turn) => {
       if (!turn.answer) return []
       return [
-        { role: "user" as const, text: turn.question },
+        { role: "user" as const, text: turn.answer.interpretedQuestion ?? turn.question },
         { role: "assistant" as const, text: turn.answer.paragraphs.map((item) => item.text).join(" ").slice(0, 1600) },
       ]
     }).slice(-4)
@@ -73,7 +76,8 @@ export function useChat() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history, previousBiblePassages }), signal: abort.signal,
+        body: JSON.stringify({ question, history, previousBiblePassages, previousSongUrls, previousAnswerId: previousAnswer?.messageId }),
+        signal: abort.signal,
       })
       if (!response.ok || !response.body) {
         const body = await response.text()

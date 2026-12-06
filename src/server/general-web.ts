@@ -43,12 +43,11 @@ function sourceExcerpt(snippet: HtmlNode) {
 }
 
 function resultTerms(query: string) {
-  const original = questionTerms(query)
-  const variants = original.flatMap((term) => {
+  return questionTerms(query).slice(0, 14).map((term) => {
     const short = term.replace(/(?:인가요|는가요|인가|가요|나요|해요|도|는|은|이|가)$/u, "")
-    return short.length >= 2 || /^(?:달|해|빛|물|땅|별|불|숨)$/u.test(short) ? [term, short] : [term]
+    return short !== term && (short.length >= 2 || /^(?:달|해|빛|물|땅|별|불|숨)$/u.test(short))
+      ? [matchText(term), matchText(short)] : [matchText(term)]
   })
-  return [...new Set(variants.map(matchText))].slice(0, 14)
 }
 function validDestination(value: string) {
   try {
@@ -87,11 +86,12 @@ async function boundedHtml(response: Response) {
   }
 }
 
-export async function searchGeneralWeb(query: string, signal: AbortSignal): Promise<GeneralEvidence[]> {
+export async function searchGeneralWeb(query: string, signal: AbortSignal, subject = query): Promise<GeneralEvidence[]> {
   const clean = query.normalize("NFKC").replace(/[^\p{L}\p{N}\s·:–-]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 150)
   if (clean.length < 2 || !publicSearchAllowed(query)) return []
   signal.throwIfAborted()
-  const cached = resultCache.get(clean)
+  const cacheKey = clean + "\n" + subject
+  const cached = resultCache.get(cacheKey)
   if (cached && cached.expires > Date.now()) return cached.results
   const url = new URL("/html/", searchOrigin)
   url.search = new URLSearchParams({ q: clean, kl: "kr-kr" }).toString()
@@ -106,8 +106,8 @@ export async function searchGeneralWeb(query: string, signal: AbortSignal): Prom
   }
   const tree = parse(await boundedHtml(response))
   const retrievedOn = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date())
-  const terms = resultTerms(clean)
-  const focus = shortNoun.exec(clean)?.[1]
+  const terms = resultTerms(subject)
+  const focus = shortNoun.exec(subject)?.[1]
   const exactNoun = focus ? new RegExp("(?<![\\p{L}])" + focus +
     "(?:에서는|에서|에도|처럼|까지|은|는|이|가|도|의|을|를|에|과|와|로)?(?![\\p{L}])", "u") : null
   const seen = new Set<string>()
@@ -120,20 +120,20 @@ export async function searchGeneralWeb(query: string, signal: AbortSignal): Prom
     const text = sourceExcerpt(snippet)
     if (!url || !title || text.length < 25 || seen.has(url.href)) return []
     if (exactNoun && !exactNoun.test(title + " " + text)) return []
-    const subject = matchText(title + " " + text)
-    const hits = terms.filter((term) => subject.includes(term)).length
+    const content = matchText(title + " " + text)
+    const hits = terms.filter((variants) => variants.some((term) => content.includes(term))).length
     if (terms.length && !hits) return []
     seen.add(url.href)
     const id = "web:search:" + createHash("sha256").update(url.href).digest("hex").slice(0, 24)
     const source: WebSource = { id, kind: "web", title, url: url.href, retrievedOn }
     const primary = /(?:^|\.)bskorea\.or\.kr$|^bible\.usccb\.org$|(?:\.gov|\.edu|\.ac\.kr)$/i.test(url.hostname)
-    return [{ score: hits * 2 + (primary ? 2 : 0) - position * .15, item: { source, text, direct: hits >= Math.min(2, terms.length) } }]
+    return [{ score: hits * 2 + (primary ? 2 : 0) - position * .15, item: { source, text, direct: hits > 0 && hits >= Math.min(2, terms.length) } }]
   }).sort((a, b) => b.score - a.score).map(({ item }) => item)
   const selected = results.slice(0, 5)
   if (resultCache.size >= 64) {
     const oldest = resultCache.keys().next().value
     if (oldest !== undefined) resultCache.delete(oldest)
   }
-  resultCache.set(clean, { expires: Date.now() + (selected.length ? 15 * 60_000 : 45_000), results: selected })
+  resultCache.set(cacheKey, { expires: Date.now() + (selected.length ? 15 * 60_000 : 45_000), results: selected })
   return selected
 }

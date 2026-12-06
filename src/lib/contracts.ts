@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 const httpsUrl = z.url({ protocol: /^https$/ })
+const youtubeWatchUrl = z.string().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/u)
 
 export const ChatRequestSchema = z.strictObject({
   question: z.string().trim().min(1).max(1000),
@@ -9,6 +10,8 @@ export const ChatRequestSchema = z.strictObject({
     text: z.string().trim().min(1).max(1600),
   })).max(4).default([]),
   previousBiblePassages: z.array(z.string().trim().min(1).max(80)).max(8).optional(),
+  previousSongUrls: z.array(youtubeWatchUrl).max(20).optional(),
+  previousAnswerId: z.uuid().optional(),
 })
 
 export const EvidenceSourceSchema = z.discriminatedUnion("kind", [
@@ -45,7 +48,7 @@ export const ParagraphSchema = z.strictObject({
 const songFields = {
   title: z.string(),
   reason: z.string(),
-  url: z.string().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/u),
+  url: youtubeWatchUrl,
 }
 export const SongRecommendationSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...songFields, kind: z.literal("hymn"), number: z.int().min(1).max(645) }),
@@ -56,9 +59,13 @@ export const AnswerSchema = z.strictObject({
   messageId: z.uuid(),
   outcome: z.enum(["answered", "partial", "clarification", "insufficient", "declined"]),
   origin: z.enum(["research", "research-and-web", "web", "direct", "insufficient"]),
+  interpretedQuestion: z.string().min(1).max(1000).optional(),
+  greetingOnly: z.boolean().optional(),
   paragraphs: z.array(ParagraphSchema).min(1).max(4),
   sources: z.array(EvidenceSourceSchema).max(48),
   showBibleReferences: z.boolean().default(false),
+  showPlainBibleReferences: z.boolean().optional(),
+  showEvidenceSources: z.boolean().optional(),
   recommendations: z.array(SongRecommendationSchema).max(5).default([]),
   speech: z.strictObject({
     text: z.string().min(1).max(2400),

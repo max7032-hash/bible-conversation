@@ -13,7 +13,18 @@ export function AnswerCard({ answer, state, canTryLocal, listen }: {
     : mode === "ended" ? "다시 듣기" : mode === "error" ? "음성 재시도"
       : mode === "loading" ? "음성 준비 중…" : "음성으로 듣기"
   const available = answer.outcome !== "declined" && Boolean(answer.speech || canTryLocal)
-  const references = answer.showBibleReferences ? answer.sources.filter((source) => source.kind === "bible") : []
+  const references = answer.sources.filter((source) => source.kind === "bible")
+    .filter((source) => answer.showBibleReferences || (answer.showPlainBibleReferences && /\d+:\d+/u.test(source.passage)))
+  const usedSources = new Map<string, { title: string; url?: string }>()
+  if (answer.showEvidenceSources) {
+    for (const source of answer.sources) {
+      if (source.kind === "bible") {
+        if (!usedSources.has("bible")) usedSources.set("bible", { title: "대한성서공회 개역개정", url: source.url })
+      } else {
+        usedSources.set(source.url ?? source.id, { title: source.title, url: source.url })
+      }
+    }
+  }
 
   return (
     <section className="answer">
@@ -26,12 +37,24 @@ export function AnswerCard({ answer, state, canTryLocal, listen }: {
         ))}
         {references.length > 0 && (
           <div className="citations" aria-label="관련 성경 구절">
-            {references.map((source) => (
+            {references.map((source) => answer.showBibleReferences ? (
               <a className="cite" key={source.id} href={source.url} title={source.edition} target="_blank" rel="noopener noreferrer">
-                {source.passage}<span aria-hidden="true"> ↗</span>
+                {source.passage}
               </a>
-            ))}
+            ) : <span className="cite" key={source.id}>{source.passage}</span>)}
           </div>
+        )}
+        {usedSources.size > 0 && (
+          <section className="answer-sources" aria-label="자료 출처">
+            <h3>자료 출처</h3>
+            <ul>
+              {[...usedSources].map(([id, source]) => (
+                <li key={id}>{source.url
+                  ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                  : source.title}</li>
+              ))}
+            </ul>
+          </section>
         )}
         {answer.recommendations.length > 0 && (
           <section className="song-recommendations" aria-label="찬양 추천">

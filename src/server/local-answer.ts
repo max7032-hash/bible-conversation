@@ -1,16 +1,78 @@
 import type { AnswerParagraph, ChatRequest, EvidenceSource } from "@/lib/contracts"
 import type { ResearchChunk } from "@/lib/research/chunks"
 import { bibleReferences, books, overlaps, type BibleRef } from "@/lib/research/bible"
-import { matchText, rankResearch } from "@/lib/research/retrieve"
-import { birthQuestion } from "./web-question"
+import { matchText, questionTerms, rankResearch } from "@/lib/research/retrieve"
+import { asksForDiscipleNames, birthQuestion, isContextualFollowup, shalomMeaning } from "./web-question"
 
 export type LocalAnswer = {
-  outcome: "answered" | "partial" | "clarification" | "insufficient"
+  outcome: "answered" | "partial" | "clarification" | "insufficient" | "declined"
   paragraphs: AnswerParagraph[]
   sources: EvidenceSource[]
 }
 
+function twelveDisciplesAnswer(): LocalAnswer {
+  const [matthew, mark, luke, followers] = bibleReferences("마 10:2–4, 막 3:16–19, 눅 6:13–16, 눅 8:1–3").map(passageSource)
+  return {
+    outcome: "answered",
+    sources: [matthew, mark, luke, followers],
+    paragraphs: [
+      {
+        kind: "dialogue",
+        text: "내가 부른 열두 제자는 베드로, 안드레, 세베대의 아들 야고보, 요한, 빌립, 바돌로매, 도마, 마태, 알패오의 아들 야고보, 다대오, 가나나인 시몬, 가룟 유다란다.",
+        sourceIds: [matthew.id, mark.id],
+      },
+      {
+        kind: "dialogue",
+        text: "누가복음의 명단에는 야고보의 아들 유다가 나오고, 가나나인 시몬은 ‘셀롯 시몬’으로 불려. 열두 제자 외에도 막달라 마리아처럼 나를 따라다닌 사람들이 있었단다.",
+        sourceIds: [luke.id, followers.id],
+      },
+    ],
+  }
+}
+
 const starterExamples = [
+  {
+    pattern: /^누가복음(?:은|이)?\s*(?:어떤|무슨)\s*책/u,
+    refs: "눅 2:1–20, 눅 10:25–37, 눅 23:44–49, 눅 24:1–12",
+    first: "누가복음은 나의 탄생과 가르침, 십자가에서의 죽음과 부활을 전하는 복음서란다.",
+    second: "선한 사마리아인의 이야기처럼, 도움이 필요한 사람에게 다가가 돌봐 주는 것이 어떤 일인지 보여 주는 이야기들도 실려 있어.",
+  },
+  {
+    pattern: /(?:예수(?:님)?|그리스도)[^?!]{0,32}(?:나무|목재|재료)[^?!]{0,20}(?:식탁|탁자|가구|책상|의자)|(?:예수(?:님)?|그리스도)[^?!]{0,32}(?:식탁|탁자|가구|책상|의자)[^?!]{0,20}(?:나무|목재|재료)/u,
+    refs: "막 6:1–3",
+    first: "복음서에는 내가 어떤 나무로 가구를 만들었는지 기록되어 있지 않단다.",
+    second: "마가복음에는 나사렛 사람들이 나를 목수라고 부른 장면이 있어.",
+  },
+  {
+    pattern: /(?:예수(?:님)?|그리스도)(?:께서|은|는|이|가|의)?[^?!]{0,24}(?:(?:좋아(?:하신|하시|하셨|하는)|즐겨\s*(?:드신|드셨|먹었))[^?!]{0,12}(?:음식|요리|반찬)|(?:음식|요리|반찬)[^?!]{0,14}(?:좋아(?:하셨|하시)|즐겨\s*드셨))/u,
+    refs: "눅 24:36–43",
+    first: "성경에는 내가 가장 좋아한 음식이 무엇인지 기록되어 있지 않단다.",
+    second: "누가복음은 내가 다시 살아난 뒤 제자들 앞에서 구운 생선을 먹었다고 전해.",
+  },
+  {
+    pattern: shalomMeaning,
+    refs: "민 6:24–26, 요 20:19–21",
+    first: "샬롬은 ‘평안’을 뜻하는 히브리 말이란다. 인사로 쓰면 상대에게 평안이 함께하기를 바라는 마음을 전해.",
+    second: "민수기에는 하나님이 사람들에게 평안을 주시기를 비는 축복이 나오고, 요한복음에는 내가 부활한 뒤 제자들을 만나 평안을 빌어 준 이야기가 있단다.",
+  },
+  {
+    pattern: /(?:하나님|하느님)(?:은|이|의)?\s*(?:어떤\s*분|누구|어떤\s*존재|성품|본성|에\s*대해|이란)/,
+    refs: "창 1:1, 신 6:4–5, 출 34:6–7, 요일 4:7–12, 눅 15:11–24",
+    first: "성경은 하나님을 세상을 지으시고 사람들을 사랑하시는 한 분으로 소개한단다. 하나님은 사람들의 고통을 헤아리고 오래 참으시며, 옳고 그름을 공정하게 살피시는 분이시지.",
+    second: "하나님이 어떤 분인지 알고 싶다면 내가 사람들을 어떻게 대했는지 살펴보렴. 외로운 사람에게 다가가고, 잘못을 인정하며 돌아오는 사람을 맞아 준 이야기에서 아버지 하나님의 마음을 엿볼 수 있단다.",
+  },
+  {
+    pattern: /^(?!.*(?:일생|생애|부활까지)).*(?:(?:예수|그리스도)(?:님)?(?:은|이|의)?\s*(?:왜.{0,15}(?:오셨|태어나|나셨)|.{0,20}(?:오신|오셨던|나신|태어나신)\s*(?:목적|이유))|왜.{0,12}이\s*땅에\s*오셨)/,
+    refs: "눅 19:1–10, 막 10:42–45, 요 3:16–17, 롬 5:6–11",
+    first: "나는 하나님에게서 멀어진 사람들을 찾아가고, 다시 하나님과 가까워지도록 돕기 위해 왔단다. 그게 성경에서 말하는 구원의 뜻이기도 하지.",
+    second: "나는 어려움 속에 있는 사람을 만나고 하나님 나라의 기쁜 소식을 전했단다. 성경은 나의 죽음과 다시 살아남을 통해 하나님이 사람을 용서하시고 새 삶으로 부르신다고 가르쳐.",
+  },
+  {
+    pattern: /(?:예수|그리스도)(?:님)?(?:은|이|의)?\s*(?:.{0,12}(?:일생|생애|살아오신\s*이야기)|어떻게\s*(?:사셨|살았)|어떤\s*(?:삶|분)|에\s*대해\s*(?:알려|설명))|(?:탄생|태어나신).{0,12}(?:일생|생애|부활까지)/,
+    refs: "눅 2:1–20, 눅 2:39–52, 막 1:9–20, 눅 4:16–21, 막 15:21–39, 요 20:1–18, 고전 15:3–8, 눅 19:1–10",
+    first: "나는 베들레헴에서 태어나 마리아와 요셉의 돌봄을 받으며 나사렛에서 자랐단다. 자라서는 갈릴리에서 제자들을 부르고, 하나님이 어떤 분인지 가르치며 병들고 소외된 사람들을 돌봤지.",
+    second: "복음서는 내가 예루살렘에서 십자가에 달려 죽었고, 다시 살아나 제자들을 만났다고 전한단다. 나는 하나님에게서 멀어진 사람을 찾아 다시 하나님과 가까워지도록 돕기 위해 왔단다.",
+  },
   {
     pattern: /(?:신앙생활|교회\s*생활|예수님을\s*믿).{0,18}(?:처음|시작|뭐부터|무엇부터|어디서부터)|(?:처음|이제\s*막).{0,18}(?:신앙생활|교회에\s*다니기|예수님을\s*믿)/,
     refs: "눅 11:1–4, 막 1:14–15",
@@ -50,6 +112,18 @@ const starterExamples = [
 ]
 
 const examples = [
+  {
+    pattern: /세례(?:자)?\s*요한(?:은|이)?\s*(?:누구|어떤\s*(?:사람|인물)|무슨\s*일|뭐)/,
+    refs: "눅 1:13–17, 막 1:1–11",
+    first: "세례 요한은 내가 오기 전에 사람들에게 하나님께 마음을 돌리라고 가르친 사람이란다.",
+    second: "그는 요단강에서 사람들에게 세례를 주었고, 나도 그에게 세례를 받았단다.",
+  },
+  {
+    pattern: /막달라\s*마리아(?:는|가)?\s*(?:누구|어떤\s*(?:사람|인물)|무슨\s*일|뭐)/,
+    refs: "눅 8:1–3, 요 20:1–18",
+    first: "막달라 마리아는 나를 따라다니며 다른 여인들과 함께 내 일을 도운 사람이란다.",
+    second: "요한복음은 마리아가 빈 무덤에서 나를 만났고, 그 이야기를 제자들에게 전했다고 기록한단다.",
+  },
   {
     pattern: /이웃.{0,5}사랑|누가.{0,12}이웃|이웃.{0,5}(?:인가|되)|선한\s*사마리아/,
     refs: "눅 10:25–37, 레 19:18",
@@ -170,12 +244,14 @@ function citedChunk(chunk: ResearchChunk, requested: readonly BibleRef[]) {
 
 export function answerFromResearch(input: ChatRequest, chunks: readonly ResearchChunk[]): LocalAnswer {
   const latest = needsRecentEvidence.test(input.question)
-  const followup = /^(?:그건|그게|그것|그\s*(?:분|사람|글|이야기|말|구절)|그럼\s+왜|그러면\s+왜|좀\s*더|왜요|어떤\s*뜻)/.test(input.question)
+  const followup = isContextualFollowup(input.question)
   const prior = followup ? input.history.findLast((turn) => turn.role === "user")?.text : undefined
   if (followup && !prior) return { outcome: "clarification", paragraphs: [], sources: [] }
 
   const question = prior ? input.question + " " + prior : input.question
   const requested = bibleReferences(question)
+  if (!latest && !requested.length && asksForDiscipleNames(question)) return twelveDisciplesAnswer()
+
   const birthPassage = bibleReferences("누가복음 2:1–7")[0]
   if (!latest && requested.length === 1 && coversPassage(birthPassage, requested[0])) {
     const ref = requested[0]
@@ -217,6 +293,11 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
     ] }
   }
   const historyQuestion = /공의회|교회사|교단|가톨릭|정교회|개신교|침례|장로교|교황|성서공회|년대|최근|사건/.test(input.question)
+  if (!latest && !requested.length && /(?:예수(?:님)?|그리스도)(?:께서|은|는|이|가|의)?[^?!]{0,26}(?:(?:색깔|색|빛깔)[^?!]{0,12}좋아(?:하셨|하시)|좋아(?:하신|하시는|하셨던|하는)[^?!]{0,13}(?:색깔|색|빛깔))/u.test(question)) {
+    return { outcome: "answered", sources: [], paragraphs: [{
+      kind: "context", text: "복음서에는 내가 특별히 좋아한 색이 무엇인지 기록되어 있지 않단다.", sourceIds: [],
+    }] }
+  }
   const coversRequested = (refs: string) => {
     const passages = bibleReferences(refs)
     return requested.every((target) => passages.some((ref) => coversPassage(ref, target)))
@@ -272,18 +353,22 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
   const aboutBooks = books.filter((book) => matchText(question).includes(matchText(book.name)))
   const catalogueRows = ranks.filter(({ chunk }) => /^3\.[5-8]$/.test(chunk.section)
     && aboutBooks.some((book) => chunk.title.endsWith(" " + book.name)))
+  const bookOverview = catalogueRows.length > 0 && /주제|개요|어떤\s*책|무슨\s*책|내용|요약|말씀해/.test(question)
   const ranked = requested.length > 0
     ? ranks.filter(({ exact }) => exact > 0)
-    : catalogueRows.length && /주제|개요|어떤\s*책|무슨\s*책|내용|요약|말씀해/.test(question) ? catalogueRows : ranks
+    : bookOverview ? catalogueRows : ranks
   const best = ranked[0]
-  if (requested.length && (!best || (best.exact === 1 && requested.some((ref) => ref.verse !== null)))) {
+  const coversBest = requested.every((target) => target.verse === null ||
+    best?.chunk.refs.some((ref) => ref.id === target.id || coversPassage(ref, target)))
+  if (requested.length && (!best || !coversBest)) {
     const sources = requested.slice(0, 4).map(passageSource)
     return { outcome: "partial", sources, paragraphs: [{
       kind: "context", text: "이 말씀의 뜻을 지금 확인한 내용만으로는 자세히 설명하기 어려워요.",
       sourceIds: sources.map((source) => source.id),
     }] }
   }
-  if (!best || (!best.exact && !best.titleHits && best.hits < 2)) {
+  const asksForDetail = !bookOverview && /(?:어느|어떤|몇)\s+/u.test(input.question) && questionTerms(input.question).length > 1
+  if (!best || (!best.exact && best.hits < 2 && (!best.titleHits || asksForDetail))) {
     return { outcome: "insufficient", paragraphs: [], sources: [] }
   }
 
@@ -293,7 +378,7 @@ export function answerFromResearch(input: ChatRequest, chunks: readonly Research
     if (latest) return false
     return score >= 6 && score >= best.score - 2 && chunk.section !== best.chunk.section
   })
-  const catalogueOverview = /^3\.[5-8]$/.test(best.chunk.section) && !requested.length
+  const catalogueOverview = !bookOverview && /^3\.[5-8]$/.test(best.chunk.section) && !requested.length
     && /왜|어떻게|어디|언제|이유|누가|누구|태어나|바치/u.test(input.question)
   const citations = (supporting ? [best, supporting] : [best]).map(({ chunk }) => citedChunk(chunk, requested))
   return {

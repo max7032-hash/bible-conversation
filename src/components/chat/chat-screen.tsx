@@ -4,15 +4,16 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { JesusAvatar } from "@/components/avatar/jesus-avatar"
 import { useSpeech } from "@/components/avatar/use-speech"
 import type { ChatError } from "@/lib/contracts"
+import { siteTitle } from "@/lib/site-title"
 import { findLocalKoreanMaleVoice } from "@/lib/voice-profile"
 import { AnswerCard } from "./answer-card"
 import { useChat } from "./use-chat"
 
 const questions = [
-  { topic: "이웃", text: "누가 제 이웃인가요?" },
-  { topic: "마음", text: "마음이 불안할 때 어떻게 할까요?" },
-  { topic: "용서", text: "용서가 어려울 때 어떻게 해야 하나요?" },
-  { topic: "기도", text: "어떻게 기도하면 좋을까요?" },
+  { topic: "하나님", text: "하나님은 어떤 분이신가요?" },
+  { topic: "탄생", text: "예수님은 어떻게 태어나셨나요?" },
+  { topic: "오신 목적", text: "예수님은 왜 이 땅에 오셨나요?" },
+  { topic: "마음", text: "마음이 불안할 때 어떻게 하면 좋을까요?" },
 ]
 
 const errors: Record<ChatError, string> = {
@@ -135,9 +136,9 @@ export function ChatScreen() {
     <>
       <header className="site-header">
         <div className="shell header-inner">
-          <a className="brand" href="/" aria-label="예수님과 대화 홈">
+          <a className="brand" href="/">
             <span className="brand-icon" aria-hidden="true"><span /></span>
-            <span>예수님과 대화</span>
+            <span>{siteTitle}</span>
           </a>
           <p className="header-context">성경에 근거한 대화 재구성</p>
         </div>
@@ -183,7 +184,7 @@ export function ChatScreen() {
               <div className="welcome">
                 <span className="welcome-mark" aria-hidden="true">✦</span>
                 <h2>무엇을 묻고<br className="welcome-break" /> 싶으신가요?</h2>
-                <p>성경을 바탕으로 예수님의 가르침을 함께 찾아보세요.</p>
+                <p>하나님·예수님·성경에 대해 묻거나 마음에 걸리는 일을 나눠 보세요.</p>
                 <div className="suggestions" aria-label="질문 예시">
                   {questions.map(({ topic, text }) => (
                     <button type="button" key={topic} onClick={() => submit(text)}>

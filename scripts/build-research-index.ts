@@ -24,12 +24,22 @@ async function buildIndex() {
       ["3.5", "3.6", "3.7", "3.8"].includes(chunk.section)).length !== 66) {
     throw new Error("66권 연구 표를 확인하세요.")
   }
+  const newTestament = books.slice(39)
+  const expected = new Set(newTestament.flatMap(({ id, chapters }) =>
+    Array.from({ length: chapters }, (_, i) => "bible:" + id + ":" + (i + 1))))
+  const chapterRows = chunks.filter(({ section }) => section === "39.2")
+  const topicRows = chunks.filter(({ section }) => section === "39.3")
+  if (chapterRows.length !== expected.size || chapterRows.some(({ cells, refs }) =>
+    !cells?.[1] || refs.length !== 1 || !expected.delete(refs[0].id)) || expected.size > 0
+    || topicRows.some(({ cells, refs }) => !cells?.[1] || !cells[3] || !refs.length)) {
+    throw new Error("신약 장별 안내 또는 질문별 근거가 누락됐어요.")
+  }
   const index = ResearchIndexSchema.parse({ version: INDEX_VERSION, hash, chunks })
   await mkdir(".generated", { recursive: true })
   const temp = file + "." + process.pid + ".tmp"
   await writeFile(temp, JSON.stringify(index), "utf8")
   await rename(temp, file)
-  console.log("연구 인덱스 " + chunks.length + "개 (66권, 로컬 검색)")
+  console.log("연구 인덱스 " + chunks.length + "개 (66권, 신약 " + chapterRows.length + "장과 주요 질문 " + topicRows.length + "개)")
 }
 
 buildIndex().catch((error) => {
