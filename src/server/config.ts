@@ -19,7 +19,8 @@ export function getConfig() {
   const localKey = readLocalSpeechKey()
   const speechKey = config.SPEECH_SIGNING_SECRET ?? localKey
   const speechProvider = localKey ? "local"
-    : config.AZURE_SPEECH_KEY && config.AZURE_SPEECH_REGION && speechKey ? "azure" : null
+    : config.AZURE_SPEECH_KEY && config.AZURE_SPEECH_REGION && speechKey ? "azure"
+      : process.env.HOSTED_SUPERTONIC?.trim() === "1" && speechKey ? "hosted" : null
 
   return { ...config, speechProvider, speechKey }
 }

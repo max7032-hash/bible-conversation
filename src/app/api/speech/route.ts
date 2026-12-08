@@ -8,9 +8,11 @@ import { synthesize } from "@/server/speech"
 import { verifySpeech } from "@/server/speech-token"
 
 export const runtime = "nodejs"
+export const maxDuration = 120
 const noStore = { "Cache-Control": "no-store" }
+type WaveSynthesizer = (text: string, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>
 
-function streamLocalSpeech(text: string, requestSignal: AbortSignal, timeout: AbortSignal) {
+function streamSpeech(text: string, requestSignal: AbortSignal, timeout: AbortSignal, synthesizeClip: WaveSynthesizer) {
   const chunks = splitSpeech(text)
   const cancelled = new AbortController()
   const signal = AbortSignal.any([requestSignal, timeout, cancelled.signal])
@@ -22,7 +24,7 @@ function streamLocalSpeech(text: string, requestSignal: AbortSignal, timeout: Ab
         return
       }
       try {
-        const audio = await synthesizeLocally(chunks[position], signal)
+        const audio = await synthesizeClip(chunks[position], signal)
         signal.throwIfAborted()
         controller.enqueue(encodeSpeechFrame(audio))
         position++
@@ -57,13 +59,17 @@ export async function POST(request: Request) {
   if (!allowRequest("speech", 40)) {
     return Response.json({ code: "busy" }, { status: 429, headers: { ...noStore, "Retry-After": "60" } })
   }
-  const local = config.speechProvider === "local"
-  const timeout = AbortSignal.timeout(local ? 60_000 : 12_000)
-  if (local && parsed.data.stream) return streamLocalSpeech(parsed.data.text, request.signal, timeout)
+  const hosted = config.speechProvider === "hosted"
+  const wave = hosted || config.speechProvider === "local"
+  const synthesizeClip: WaveSynthesizer = hosted
+    ? async (text, signal) => (await import("@/server/hosted-speech")).synthesizeHosted(text, signal)
+    : synthesizeLocally
+  const timeout = AbortSignal.timeout(hosted ? 115_000 : wave ? 60_000 : 12_000)
+  if (wave && parsed.data.stream) return streamSpeech(parsed.data.text, request.signal, timeout, synthesizeClip)
   try {
     const signal = AbortSignal.any([request.signal, timeout])
-    const audio = local ? await synthesizeLocally(parsed.data.text, signal) : await synthesize(parsed.data.text, signal)
-    return new Response(audio, { headers: { ...noStore, "Content-Type": local ? "audio/wav" : "audio/mpeg", "X-Content-Type-Options": "nosniff" } })
+    const audio = wave ? await synthesizeClip(parsed.data.text, signal) : await synthesize(parsed.data.text, signal)
+    return new Response(audio, { headers: { ...noStore, "Content-Type": wave ? "audio/wav" : "audio/mpeg", "X-Content-Type-Options": "nosniff" } })
   } catch {
     return Response.json({ code: timeout.aborted ? "timeout" : "unavailable" }, {
       status: timeout.aborted ? 504 : 502, headers: noStore,

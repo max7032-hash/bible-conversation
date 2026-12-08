@@ -43,7 +43,7 @@ export function rankResearch(chunks: readonly ResearchChunk[], question: string)
     : /유아\s*세례/.test(question) ? question + " 유아세례" : question
   const terms = questionTerms(expanded).filter((term) => !generalTopics.has(term)).slice(0, 20)
   const requested = bibleReferences(question)
-  return chunks.filter(({ section }) => !section.startsWith("39.")).map((chunk) => {
+  return chunks.filter(({ section }) => !section.startsWith("39.") && !section.startsWith("42.")).map((chunk) => {
     const title = indexedWords(chunk.title)
     const body = indexedWords(chunk.text)
     const exact = Math.max(0, ...chunk.refs.flatMap((ref) => requested.map((target) => {

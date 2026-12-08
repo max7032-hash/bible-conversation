@@ -9,6 +9,7 @@ import { prioritizeBiblicalAnswer } from "./biblical-foundation"
 import { getConfig } from "./config"
 import { searchGeneralWeb, type GeneralEvidence } from "./general-web"
 import { answerGeography, findGeographyQuestion } from "./geography/lookup"
+import { answerAboutGod, focusesOnGod, verifyGodPassages } from "./god-questions"
 import { greetingIn } from "./greetings"
 import { answerFromResearch, needsRecentEvidence, passageSource, type LocalAnswer } from "./local-answer"
 import { rewriteSearch, writeGroundedAnswer } from "./local-language-model"
@@ -137,7 +138,8 @@ async function answerInterpretedQuestion(
   const previousQuestion = input.history.findLast(({ role }) => role === "user")?.text
   const questionBody = withoutLeadingAddress(input.question)
   const chunks = (await loadResearch()).chunks
-  const reviewed = answerFromNewTestament(withoutLeadingAddress(subject), chunks)
+  const godAnswer = answerAboutGod(subject, chunks, previousQuestion)
+  const reviewed = godAnswer ?? answerFromNewTestament(withoutLeadingAddress(subject), chunks)
   const exactNewTestament = exactNewTestamentPassages(input.question)
   const lookup = bibleEntityLookup(questionBody)
   const placeFollowup = /^(?:그\s*(?:곳|장소|지역)|거기)(?:은|는|가|의)?\s*.*(?:위치|어디|현대|오늘날|뜻|의미)/u.test(questionBody)
@@ -166,7 +168,8 @@ async function answerInterpretedQuestion(
     if (!sources.length && previousQuestion && !isEvidenceSourceFollowup(previousQuestion)) {
       const earlierPlace = findGeographyQuestion(previousQuestion)
       const earlierLookup = bibleEntityLookup(previousQuestion)
-      const earlierResearch = answerFromNewTestament(withoutLeadingAddress(previousQuestion), chunks)
+      const earlierResearch = answerAboutGod(previousQuestion, chunks)
+        ?? answerFromNewTestament(withoutLeadingAddress(previousQuestion), chunks)
       if (earlierResearch) {
         sources = earlierResearch.sources
       } else if (earlierPlace) {
@@ -191,7 +194,8 @@ async function answerInterpretedQuestion(
       const earlier: ChatRequest = { question: previousQuestion, history: [] }
       const earlierPlace = findGeographyQuestion(previousQuestion)
       const earlierLookup = bibleEntityLookup(previousQuestion)
-      const answered = answerFromNewTestament(withoutLeadingAddress(previousQuestion), chunks)
+      const answered = answerAboutGod(previousQuestion, chunks)
+        ?? answerFromNewTestament(withoutLeadingAddress(previousQuestion), chunks)
         ?? (earlierPlace ? await answerGeography(earlierPlace, earlier, signal, false)
         : earlierLookup?.known ? await answerBibleEntity(earlierLookup, earlier, signal)
           : isChristianQuestion(previousQuestion) ? pastoralResponse(earlier, true) ?? answerFromResearch(earlier, chunks) : undefined)
@@ -233,7 +237,8 @@ async function answerInterpretedQuestion(
     if (allowWeb && geography.places.some(({ article, korean, indexed }) => !article && !korean && !indexed)) emit("web")
     return finish(await answerGeography(geography, input, signal, allowWeb))
   }
-  if (lookup && !reviewed && !exactNewTestament.length && (!bibleReferences(input.question).length || !lookup.known)) {
+  if (lookup && !reviewed && !exactNewTestament.length && (lookup.known || !focusesOnGod(questionBody))
+    && (!bibleReferences(input.question).length || !lookup.known)) {
     const allowed = process.env.WEB_SEARCH_ENABLED !== "0" && publicSearchAllowed(input.question)
     if (lookup.known || allowed) {
       if (!lookup.known) emit("web")
@@ -246,12 +251,21 @@ async function answerInterpretedQuestion(
   let local = reviewed ?? answerFromResearch(input, chunks)
   signal.throwIfAborted()
   if (local.outcome === "clarification") return finish(local, "어떤 본문이나 인물을 말씀하시는지 알려주시면 이어서 살펴볼게요.")
+  if (!reviewed && focusesOnGod(questionBody) && !bibleReferences(questionBody).length
+    && local.sources.some(({ kind }) => kind === "research")) {
+    local = { outcome: "insufficient", paragraphs: [], sources: [] }
+  }
 
   const latest = needsRecentEvidence.test(input.question)
   const birth = birthQuestion(question)
   const requestedWeb = wantsWeb.test(input.question)
   if (local.outcome === "answered" && !requestedWeb) return finish(local)
   const allowed = process.env.WEB_SEARCH_ENABLED !== "0" && publicSearchAllowed(input.question)
+  const checkGodPassages = allowed && requestedWeb && godAnswer && !latest
+  if (checkGodPassages) {
+    emit("web")
+    if (await verifyGodPassages(godAnswer, signal)) return finish(godAnswer, "대한성서공회 개역개정 본문과 대조했어요.")
+  }
   const checkOfficial = allowed && exactNewTestament.length > 0 && local.outcome !== "answered" && !requestedWeb
   if (checkOfficial) {
     emit("web")
@@ -262,7 +276,7 @@ async function answerInterpretedQuestion(
   const topics = allowed ? webSearchTopics(question) : []
   if (!topics.length) return finish(local, latest && local.paragraphs.length ? recentNotice : undefined)
 
-  if (!checkOfficial) emit("web")
+  if (!checkOfficial && !checkGodPassages) emit("web")
   const explanatory = /왜|어떻게|원리|원인|이유|어디서|어디에|언제|관련|차이|방법/u.test(input.question)
   const broad = birth || requestedWeb || latest || explanatory || topics.some(({ kind }) => kind === "topic")
   const generalQuery = birth ? topics[0].query : question

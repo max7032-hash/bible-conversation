@@ -617,6 +617,36 @@ if (reviewed) return finish(reviewed)
 - [x] Vercel Drop으로 TwinPaPa Hobby 팀의 새 `bible-conversation` 프로젝트에 운영 배포했다. Git 자동 배포를 추가하려면 별도의 Git 연결이 필요하다.
 - [x] 배포 상태가 Ready이고, 홈페이지와 질문 API가 로그인 없이 HTTP 200으로 응답하는 것을 확인했다. 브라우저에서 본문 답변과 요청한 출처 표시를 확인했다. 한국어 남성 서버 음성은 운영 환경에서 설정 및 재생 확인이 남아 있다.
 
+### 작업 32. Vercel 한국어 남성 음성 복구
+
+- [x] 운영 답변에 음성 정보가 없음을 재현하고 앱에서 설치형·Azure 음성만 구성되는 원인을 확인했다. 운영 함수에서 같은 남성 M1 모델을 실행하는 방식을 조사했다.
+- [x] 생산용 음성 옵션과 합성 경로를 추가했다. 모델 파일은 크기와 해시를 검증하며 사용자의 답변 텍스트는 운영 함수 안에서만 합성한다. 기존 서명과 짧은 WAV 단위 재생을 재사용한다.
+- [x] 타입 검사와 로컬·Vercel 빌드를 통과했다. 실제 한국어 44.1kHz WAV와 기존 서명 확인, 변조 요청 HTTP 403을 검증했다.
+- [x] 기존 Vercel 프로젝트에 운영 음성 옵션을 설정했다. 테스트한 빌드를 공개 도메인으로 승격하고 인사·히브리서 질문의 음성, Chrome의 자동 재생·다시 듣기와 아바타의 말하기 상태를 확인했다.
+
+```ts
+const synthesizeClip = config.speechProvider === "hosted" ? synthesizeHosted : synthesizeLocally
+if (parsed.data.stream) return streamSpeech(parsed.data.text, request.signal, timeout, synthesizeClip)
+```
+
+### 작업 33. 하나님에 대한 답변 보강
+
+- [x] 운영에서 일반적인 하나님 질문이 인물 검색으로 빠지고 세부 질문에 무관한 문단이 나오는 결함을 재현했다. 개역개정 본문과 성경 개관 자료를 대조했다.
+- [x] `research.md`에 66권별로 하나님을 보여 주는 본문과 맥락, 주요 질문에 대한 설명을 정리했다.
+- [x] 하나님을 묻는 일반·책별·신학 질문을 기존 인물 검색보다 먼저 처리했다. 근거가 적은 질문은 일반 웹 검색으로 보완하거나 필요한 단서를 묻는다. 구절·자료 출처는 기존 요청 흐름으로 표시한다.
+- [x] 긴 하나님 답변에 Node.js에서 생성한 정규분포 난수를 공급해 호스팅 음성 끊김을 수정했다. 로컬에서 전체 답변의 분할 WAV와 단일 WAV를 생성했고, 보호된 Vercel 배포에서 웹 대조 문구까지 포함한 세 조각을 확인했다.
+- [x] 66권 자료와 오타·조사 생략·후속 질문을 확인했다. `typecheck`, 운영 빌드, 공개 주소의 20개 확인을 통과한 2026-12-08 수정본을 Vercel 운영 주소에 반영했다. Chrome에서 질문창과 요청한 구절 표시를, 운영 API에서 대한성서공회 대조와 끝까지 반환되는 WAV 스트림을 확인했다.
+
+```ts
+const godAnswer = answerAboutGod(subject, chunks, previousQuestion)
+const reviewed = godAnswer ?? answerFromNewTestament(withoutLeadingAddress(subject), chunks)
+```
+
+### 작업 34. 하나님 답변과 운영 음성 수정본 GitHub 반영
+
+- [x] 현재 `main`에서 변경 파일을 점검하고 `pnpm run typecheck`와 `pnpm run build`를 다시 실행했다. 운영에서 검증한 하나님 답변·음성 코드와 연구 문서를 함께 커밋할 범위로 확인했다.
+- 완료 기준은 일반 푸시 후 GitHub `main`의 커밋 ID가 로컬 `HEAD`와 일치하는 것이다.
+
 ## 7. 주요 확인 사례
 
 | 질문·상황 | 완료 기준 |

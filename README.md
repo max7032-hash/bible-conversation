@@ -50,7 +50,8 @@ python scripts/setup-speech.py
 | `WEB_SEARCH_ENABLED` | 기본값 `1`. `0`으로 설정하면 로컬 연구 자료만 사용합니다. |
 | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | 로컬 엔진을 설치하지 않은 서버에서 선택적으로 사용하는 Azure Speech 리소스 |
 | `AZURE_SPEECH_VOICE` | Azure 기본 한국어 남성 화자 `ko-KR-InJoonNeural`. |
-| `SPEECH_SIGNING_SECRET` | 승인된 본문만 합성하도록 서명하는 32자 이상의 서버 비밀 값. 로컬 음성 설치는 별도 서명 값을 자동으로 만든다. |
+| `SPEECH_SIGNING_SECRET` | 승인된 본문만 합성하도록 서명하는 32자 이상의 서버 비밀 값. 호스팅 환경에서 음성을 켤 때 설정합니다. 로컬 음성 설치는 별도 서명 값을 자동으로 만듭니다. |
+| `HOSTED_SUPERTONIC` | Vercel 운영 환경에서 `1`로 설정하면 공개 Supertonic 3 M1 모델로 한국어 남성 음성을 합성합니다. 첫 요청에서 함수가 모델 파일을 준비합니다. |
 | `APP_ORIGIN` | 역방향 프록시 뒤에서 운영할 경우 외부 사용자가 접속하는 주소. 예를 들어 `https://example.com`을 지정합니다. |
 
 서명 비밀을 만들 때 사용할 수 있는 로컬 명령입니다.

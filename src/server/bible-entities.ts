@@ -126,6 +126,7 @@ export function bibleEntityLookup(question: string): BibleEntityLookup | undefin
   const marker = nameFollowedBy.exec(subject)
   if (!marker || marker.index < 2) return
   const name = subject.slice(0, marker.index).trim().replace(/^['‘“"]|['’”"]$/gu, "")
+  if (/^(?:하나님|하느님|주님)$/u.test(name)) return
   if (!(explicit ? /^[가-힣]{2,18}(?:\s+[가-힣]{2,18}){0,2}$/u : /^[가-힣]{3,18}$/u).test(name)) return
   const hint = /누구|사람|인물|어떤\s*분/u.test(marker[0]) ? "person" : /어디|곳|장소|지역|도시/u.test(marker[0]) ? "place" : undefined
   return explicit || hint ? { name, hint, explicit } : undefined

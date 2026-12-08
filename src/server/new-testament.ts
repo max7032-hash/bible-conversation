@@ -18,7 +18,7 @@ const topicCache = new WeakMap<readonly ResearchChunk[], ReviewedTopic[]>()
 function topics(chunks: readonly ResearchChunk[]) {
   const cached = topicCache.get(chunks)
   if (cached) return cached
-  const result = chunks.filter(({ section, cells }) => section === "39.3" && Boolean(cells?.[3])).map((chunk) => ({
+  const result = chunks.filter(({ section, cells }) => (section === "39.3" || section === "42.2") && Boolean(cells?.[3])).map((chunk) => ({
     chunk,
     matches: (chunk.cells?.[3] ?? "").split(", ").map((phrase) => {
       const stem = phrase.endsWith("~")
@@ -31,7 +31,7 @@ function topics(chunks: readonly ResearchChunk[]) {
   return result
 }
 
-function reviewedAnswer(chunk: ResearchChunk, text: string, refs = chunk.refs): LocalAnswer {
+export function reviewedAnswer(chunk: ResearchChunk, text: string, refs = chunk.refs): LocalAnswer {
   const sources: EvidenceSource[] = [
     ...refs.slice(0, 8).map(passageSource),
     { id: chunk.id, kind: "research", section: chunk.section, title: chunk.title },
@@ -47,6 +47,17 @@ function requestedIsCovered(target: BibleRef, supporting: BibleRef) {
     && target.endChapter === supporting.endChapter && (target.verse === null
       || supporting.verse !== null && supporting.verse <= target.verse
         && (supporting.endVerse ?? supporting.verse) >= (target.endVerse ?? target.verse))
+}
+
+export function answerReviewedTopic(question: string, chunks: readonly ResearchChunk[], section: string, bookId?: string) {
+  const refs = bibleReferences(question)
+  const candidates = topics(chunks).filter(({ chunk }) => chunk.section === section &&
+    (refs.length ? refs.every((ref) => chunk.refs.some((candidate) => requestedIsCovered(ref, candidate)))
+      : !bookId || chunk.refs.some((ref) => ref.book === bookId)))
+    .map(({ chunk, matches }) => ({ chunk, size: Math.max(0, ...matches.filter(({ pattern }) => pattern.test(question)).map(({ size }) => size)) }))
+    .filter(({ size }) => size > 0).sort((left, right) => right.size - left.size)
+  const best = candidates[0]?.chunk
+  if (best?.cells?.[1]) return reviewedAnswer(best, best.cells[1], [...new Map([...refs, ...best.refs].map((ref) => [ref.id, ref])).values()])
 }
 
 export function answerFromNewTestament(input: string, chunks: readonly ResearchChunk[]): LocalAnswer | undefined {
@@ -85,13 +96,7 @@ export function answerFromNewTestament(input: string, chunks: readonly ResearchC
     }
   }
 
-  const candidates = topics(chunks).filter(({ chunk }) =>
-    (refs.length ? refs.every((ref) => chunk.refs.some((candidate) => requestedIsCovered(ref, candidate)))
-      : !book || chunk.refs.some((ref) => ref.book === book.id)))
-    .map(({ chunk, matches }) => ({ chunk, size: Math.max(0, ...matches.filter(({ pattern }) => pattern.test(question)).map(({ size }) => size)) }))
-    .filter(({ size }) => size > 0).sort((left, right) => right.size - left.size)
-  const best = candidates[0]?.chunk
-  if (best?.cells?.[1]) return reviewedAnswer(best, best.cells[1], [...new Map([...refs, ...best.refs].map((ref) => [ref.id, ref])).values()])
+  return answerReviewedTopic(question, chunks, "39.3", book?.id)
 }
 
 export function exactNewTestamentPassages(question: string) {
