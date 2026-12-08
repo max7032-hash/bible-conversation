@@ -611,6 +611,12 @@ const reviewed = answerFromNewTestament(withoutLeadingAddress(subject), chunks)
 if (reviewed) return finish(reviewed)
 ```
 
+### 작업 31. Vercel 첫 운영 배포 (2026-12-08)
+
+- [x] 공개 GitHub 커밋 `e023b46` 기준으로 배포할 소스를 확인했다. 소스 압축에는 환경 변수와 로컬 음성·모델 파일을 제외했다.
+- [x] Vercel Drop으로 TwinPaPa Hobby 팀의 새 `bible-conversation` 프로젝트에 운영 배포했다. Git 자동 배포를 추가하려면 별도의 Git 연결이 필요하다.
+- [x] 배포 상태가 Ready이고, 홈페이지와 질문 API가 로그인 없이 HTTP 200으로 응답하는 것을 확인했다. 브라우저에서 본문 답변과 요청한 출처 표시를 확인했다. 한국어 남성 서버 음성은 운영 환경에서 설정 및 재생 확인이 남아 있다.
+
 ## 7. 주요 확인 사례
 
 | 질문·상황 | 완료 기준 |
